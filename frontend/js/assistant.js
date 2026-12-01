@@ -1386,7 +1386,7 @@ function parseAndRenderRecipes(fullText, parentBubble) {
     if (!fullText || !parentBubble) return;
 
     // 匹配格式：**菜名** — 描述 / **菜名**：描述（按行匹配）
-    const recipeRegex = /^\s*\*\*(.+?)\*\*\s*[：:—–-]\s*(.+)$/gm;
+    const recipeRegex = /^\s*(?:(?:[-•·]|\d+[.、)])\s*)?(?:\*\*)?([^*\s][^\n]*?)(?:\*\*)?[ \t]+[：:—–-][ \t]+(.+)$/gm;
     const recipes = [];
     let m;
     while ((m = recipeRegex.exec(fullText)) !== null) {
@@ -1436,7 +1436,7 @@ function parseAndRenderRecipes(fullText, parentBubble) {
 
 /** 从 AI 回复文本中提取食谱名称（仅名称，不包含描述） */
 function extractRecipeNames(fullText) {
-    const recipeRegex = /^\s*\*\*(.+?)\*\*\s*[：:—–-]\s*(.+)$/gm;
+    const recipeRegex = /^\s*(?:(?:[-•·]|\d+[.、)])\s*)?(?:\*\*)?([^*\s][^\n]*?)(?:\*\*)?[ \t]+[：:—–-][ \t]+(.+)$/gm;
     const names = [];
     let m;
     while ((m = recipeRegex.exec(fullText)) !== null) {

@@ -15,6 +15,18 @@ const path = require('path');
 
 const ROOT = __dirname;
 
+// 便携版（单文件 EXE）运行时会把整个应用解压到随机临时目录，
+// 若用户数据跟随临时目录，进程退出后会被系统清理，导致数据丢失。
+// 这里把 userData 固定到 EXE 同目录下的 NutriAI-Data，保证重启后数据仍在。
+const PORTABLE_DIR = process.env.PORTABLE_EXECUTABLE_DIR;
+if (PORTABLE_DIR) {
+    try {
+        const dataDir = path.join(PORTABLE_DIR, 'NutriAI-Data');
+        fs.mkdirSync(dataDir, { recursive: true });
+        app.setPath('userData', dataDir);
+    } catch (e) { /* 忽略，回退到默认位置 */ }
+}
+
 const MIME = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -61,8 +73,23 @@ function createServer() {
                 res.end('Internal Server Error');
             }
         });
-        server.on('error', reject);
-        server.listen(0, '127.0.0.1', () => resolve(server));
+        const PREFERRED_PORTS = [8317, 8318, 8319, 8320];
+        function tryListen(idx) {
+            if (idx >= PREFERRED_PORTS.length) {
+                server.once('error', reject);
+                server.listen(0, '127.0.0.1', () => resolve(server));
+                return;
+            }
+            server.once('error', function (err) {
+                if (err.code === 'EADDRINUSE') {
+                    tryListen(idx + 1);
+                } else {
+                    reject(err);
+                }
+            });
+            server.listen(PREFERRED_PORTS[idx], '127.0.0.1', () => resolve(server));
+        }
+        tryListen(0);
     });
 }
 

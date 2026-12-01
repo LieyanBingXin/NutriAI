@@ -265,8 +265,13 @@ function initForms() {
 }
 
 async function initAuthState() {
-    await LocalApi.init();
-    const profile = await LocalApi.getProfile();
+    let profile = null;
+    try {
+        await LocalApi.init();
+        profile = await LocalApi.getProfile();
+    } catch (e) {
+        profile = null;
+    }
     currentUser = { displayName: (profile && profile.displayName) || '我', username: 'local', localUser: true };
     showLoggedInUI();
 }

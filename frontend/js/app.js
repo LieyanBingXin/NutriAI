@@ -1006,7 +1006,7 @@ async function generateFridge() {
         }
         box.innerHTML = renderFridgeResult(data.data);
     } catch (e) {
-        box.innerHTML = '<p class="muted">网络错误，请稍后再试。</p>';
+        box.innerHTML = `<p class="muted">${escHtml((e && e.message) || 'AI 暂时没能回应，请稍后再试。')}</p>`;
     }
 }
 
@@ -1163,7 +1163,7 @@ async function recommend(payload) {
         showLoading(false);
         if (data.code === 200) renderResult(data.data);
         else showToast(data.message || '生成失败', 'error');
-    } catch (e) { showLoading(false); showToast('生成失败', 'error'); }
+    } catch (e) { showLoading(false); showToast((e && e.message) || '生成失败', 'error'); }
 }
 
 async function streamRecommend(payload) {
@@ -1191,7 +1191,7 @@ async function loadStructuredResult() {
         } else {
             showToast(data.message || '获取结构化结果失败', 'error');
         }
-    } catch (e) { showToast('网络错误', 'error'); }
+    } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
     finally { showLoading(false); btn.disabled = false; btn.textContent = '查看结构化食谱'; }
 }
 

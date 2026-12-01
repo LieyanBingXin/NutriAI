@@ -1359,106 +1359,32 @@
         } catch (e) { return ''; }
     }
 
-    function mockRecipeSet(ingredients) {
-        const p = ingredients && ingredients.length ? ingredients : ['鸡胸肉', '西兰花', '鸡蛋', '番茄'];
-        return [
-            {
-                name: '番茄炒蛋',
-                description: '家常快手菜，蛋白质与膳食纤维均衡',
-                ingredients: ['番茄 2个', '鸡蛋 3个', '葱花 少许', '橄榄油 1勺'],
-                steps: ['番茄洗净切块，鸡蛋打散', '热锅少油炒蛋至凝固盛出', '下番茄炒出汁，回锅鸡蛋调味出锅'],
-                estimatedTime: '15 分钟',
-                difficulty: '简单',
-                tags: ['家常', '高蛋白', '快手'],
-                nutritionalInfo: { calories: 350, protein: 30, carbs: 15, fat: 18 }
-            },
-            {
-                name: '清炒' + (p[1] || '西兰花'),
-                description: '补充膳食纤维与维生素，热量低、饱腹感强',
-                ingredients: [(p[1] || '西兰花') + ' 300g', '蒜末 少许', '盐 少许', '食用油 1勺'],
-                steps: ['食材洗净切好', '热锅少油爆香蒜末', '下锅大火快炒，调味出锅'],
-                estimatedTime: '10 分钟',
-                difficulty: '简单',
-                tags: ['快手', '低脂', '高纤维'],
-                nutritionalInfo: { calories: 180, protein: 8, carbs: 20, fat: 7 }
-            },
-            {
-                name: '燕麦牛奶粥',
-                description: '早餐优选，提供持久能量和膳食纤维',
-                ingredients: ['燕麦片 50g', '牛奶 300ml', '蓝莓 30g', '蜂蜜 1勺'],
-                steps: ['燕麦片与牛奶同煮 3-5 分钟至浓稠', '倒入碗中，放上蓝莓', '淋上少量蜂蜜调味'],
-                estimatedTime: '10 分钟',
-                difficulty: '简单',
-                tags: ['早餐', '高纤维', '快手'],
-                nutritionalInfo: { calories: 380, protein: 16, carbs: 52, fat: 10 }
-            }
-        ];
-    }
-
-    function mockRecommendation(profile, ingredients, summaryPrefix) {
-        const p = profile || {};
-        const gender = (p.gender || 'MALE');
-        const age = p.age != null ? Number(p.age) : 30;
-        const heightCm = p.heightCm != null ? Number(p.heightCm) : 170;
-        const weightKg = p.weightKg != null ? Number(p.weightKg) : 65;
-        const heightM = heightCm / 100;
-        const bmi = heightM > 0 ? weightKg / (heightM * heightM) : 0;
-        const bmiCategory = bmi < 18.5 ? '偏瘦' : (bmi < 24 ? '正常' : (bmi < 28 ? '偏胖' : '肥胖'));
-        let bmr;
-        if (gender === 'FEMALE' || gender === '女') bmr = 10 * weightKg + 6.25 * heightCm - 5 * age - 161;
-        else bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + 5;
-        const goal = (p.healthGoal || 'MAINTAIN').toUpperCase();
-        const goalLabel = goal === 'LOSE_WEIGHT' ? '减脂' : (goal === 'GAIN_WEIGHT' ? '增重' : (goal === 'BUILD_MUSCLE' ? '增肌' : '维持'));
-        const baseSummary = '基于您的信息（' + (age != null ? age : '—') + '岁，BMI ' + bmi.toFixed(1) + '，目标：' + goalLabel + '），为您生成了个性化饮食建议。';
-        const dailyCal = round1(bmr * 1.55);
-        const protein = round1(weightKg * 1.6);
-        const carbs = round1(dailyCal * 0.45 / 4);
-        const fat = round1(dailyCal * 0.30 / 9);
-        let summary = summaryPrefix ? summaryPrefix + baseSummary : baseSummary;
-        if (ingredients && ingredients.length) {
-            summary = '（离线模式）用现有食材 ' + ingredients.join('、') + ' 搭配出几道家常菜。' + baseSummary;
-        }
-        return {
-            aiProvider: 'mock',
-            generatedAt: Date.now(),
-            summary: summary,
-            nutritionalAdvice: {
-                dailyCalories: dailyCal,
-                proteinGrams: protein,
-                carbsGrams: carbs,
-                fatGrams: fat,
-                bmiCategory: bmiCategory,
-                metabolismNote: '基础代谢估算: ' + Math.round(bmr) + ' kcal/天'
-            },
-            recipes: mockRecipeSet(ingredients),
-            generalTips: [
-                '每天保持 8 杯水的摄入，三餐定时定量',
-                '加工食品和含糖饮料应尽量减少',
-                '每周至少 150 分钟中等强度运动',
-                '建议使用食物日记持续追踪饮食，AI 可据此给出更精准建议'
-            ]
-        };
-    }
+    const AI_NOT_CONFIGURED_MSG = 'AI 助手还没配置好。请先在「设置」里填写你的 API Key，之后我才能为你生成个性化推荐。';
+    const AI_NO_RESPONSE_MSG = 'AI 暂时没能回应，可能是网络波动或接口异常。请稍后重试，或检查 API Key 是否正确。';
 
     async function recommendFromFridge(profile, ingredients, context, useFridgePrompt) {
+        const cfg = await window.AI.getConfig();
+        if (!cfg.key) throw new Error(AI_NOT_CONFIGURED_MSG);
+        let result;
         try {
-            const cfg = await window.AI.getConfig();
-            if (!cfg.key) return ok(mockRecommendation(profile, ingredients, ''));
             const ragCtx = await buildInjectedContext(context);
             const userContent = '用户：' + formatProfileForAi(profile) + '\n\n' +
                 (ingredients && ingredients.length ? '【家里现有食材】' + ingredients.join('、') + '\n\n' : '') +
                 context + '\n' + ragCtx;
             const sysPrompt = useFridgePrompt ? FRIDGE_SYSTEM_PROMPT : RECIPE_SYSTEM_PROMPT;
-            const result = await window.AI.jsonResult([
+            result = await window.AI.jsonResult([
                 { role: 'system', content: sysPrompt },
                 { role: 'user', content: userContent }
             ], { maxTokens: 1500, temperature: 0.7 });
-            result.aiProvider = cfg.model || 'ai';
-            result.generatedAt = Date.now();
-            return ok(result);
         } catch (e) {
-            return ok(mockRecommendation(profile, ingredients, ''));
+            throw new Error(AI_NO_RESPONSE_MSG);
         }
+        if (!result || (!result.summary && !(result.recipes && result.recipes.length))) {
+            throw new Error(AI_NO_RESPONSE_MSG);
+        }
+        result.aiProvider = cfg.model || 'ai';
+        result.generatedAt = Date.now();
+        return ok(result);
     }
 
     async function coachFridge(req) {
@@ -2659,7 +2585,7 @@
                 resp.tips.push('想要更多可以说「换一批」，或者告诉我口味偏好');
                 return ok(resp);
             } catch (e) {
-                resp.reply = '推荐引擎暂时离线，稍后再试试～';
+                resp.reply = (e && e.message) ? e.message : '推荐引擎暂时离线，稍后再试试～';
                 return ok(resp);
             }
         }
@@ -2679,7 +2605,7 @@
                 resp.reply = rr.summary != null ? '🥗 今日推荐\n\n' + rr.summary : '🥗 已生成个性化推荐！';
                 return ok(resp);
             } catch (e) {
-                resp.reply = '推荐引擎暂时离线，稍后再试试～';
+                resp.reply = (e && e.message) ? e.message : '推荐引擎暂时离线，稍后再试试～';
                 return ok(resp);
             }
         }

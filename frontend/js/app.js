@@ -593,7 +593,13 @@ const BACKUP_LOCAL_KEYS = [
 ];
 
 function downloadJson(filename, data) {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const json = JSON.stringify(data, null, 2);
+    // 安卓套壳内：交给原生弹出系统保存窗口，用户自选位置
+    if (window.NutriAIApp && typeof window.NutriAIApp.saveBackup === 'function') {
+        window.NutriAIApp.saveBackup(filename, json);
+        return 'native';
+    }
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -602,6 +608,7 @@ function downloadJson(filename, data) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return 'download';
 }
 
 async function exportAllData() {
@@ -615,14 +622,18 @@ async function exportAllData() {
             const val = localStorage.getItem(key);
             if (val != null) localStorageData[key] = val;
         }
-        downloadJson('NutriAI_backup_' + localToday() + '.json', {
+        const mode = downloadJson('NutriAI_backup_' + localToday() + '.json', {
             app: 'nutriai',
             formatVersion: 1,
             exportedAt: new Date().toISOString(),
             stores: stores,
             localStorage: localStorageData
         });
-        showToast('数据已导出，备份文件包含 API Key，请妥善保管', 'success', 4200);
+        if (mode === 'native') {
+            showToast('请在弹出的系统窗口中选择保存位置', 'info', 4200);
+        } else {
+            showToast('数据已导出，备份文件包含 API Key，请妥善保管', 'success', 4200);
+        }
     } catch (e) {
         showToast(e.message || '导出失败', 'error', 4200);
     }

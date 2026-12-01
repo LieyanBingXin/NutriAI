@@ -1043,7 +1043,7 @@
                     <button type="button" class="btn-primary" onclick="exportAllData()">导出全部数据</button>
                     <button type="button" class="btn-secondary" onclick="triggerImport()">导入备份</button>
                 </div>
-                <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importAllData(this)">
+                <input type="file" id="importFile" accept=".json,application/json" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0" onchange="importAllData(this)">
             </section>
         </section>
     </main>

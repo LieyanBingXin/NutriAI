@@ -1,0 +1,46 @@
+{
+  "name": "nutriai-desktop",
+  "version": "1.0.0",
+  "description": "NutriAI 离线桌面版（纯前端 + IndexedDB + AI 直连）",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.nutriai.desktop",
+    "productName": "NutriAI",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "sw.js",
+      "offline.html",
+      "reset-password.html",
+      "manifest.webmanifest",
+      "favicon.svg",
+      "css/**/*",
+      "js/**/*",
+      "data/**/*",
+      "vendor/**/*",
+      "icons/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "NutriAI-${version}-portable.exe"
+    }
+  }
+}

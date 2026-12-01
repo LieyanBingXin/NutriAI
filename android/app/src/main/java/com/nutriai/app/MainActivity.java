@@ -4,27 +4,30 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
-import android.webkit.CookieManager;
-import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.webkit.WebViewAssetLoader;
+
+/**
+ * 纯本地单机版：前端资源打包进 assets，通过 WebViewAssetLoader 以 https
+ * 虚拟域加载，保证 IndexedDB / localStorage / fetch 直连第三方 AI 接口
+ * 都按正常浏览器行为工作，无需任何后端服务器。
+ */
 public class MainActivity extends Activity {
-    private static final String HOME_URL = "https://nutri-ai.top/";
-    private static final String OFFLINE_URL = "file:///android_asset/offline.html";
+    private static final String APP_HOST = "appassets.androidplatform.net";
+    private static final String HOME_URL = "https://" + APP_HOST + "/index.html";
     private WebView webView;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        // 接受并持久化 Cookie：配合后端持久会话 cookie，保证登录状态跨 App 重启保留
-        CookieManager cookieManager = CookieManager.getInstance();
-        cookieManager.setAcceptCookie(true);
 
         webView = new WebView(this);
         WebSettings s = webView.getSettings();
@@ -37,38 +40,45 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
         // 自定义 UA 标记：前端据此识别「运行在套壳 App 内」，隐藏「安装到主屏幕」入口
-        s.setUserAgentString(s.getUserAgentString() + " NutriAIApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " NutriAIApp/2.0");
 
         webView.setBackgroundColor(Color.parseColor("#F7F4EC"));
+
+        final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                String scheme = request.getUrl().getScheme();
-                if ("http".equals(scheme) || "https".equals(scheme)) {
+                Uri url = request.getUrl();
+                if (APP_HOST.equals(url.getHost())) {
+                    // 站内导航：根路径回首页，其余交给 WebView 正常加载
+                    String path = url.getPath();
+                    if (path == null || path.isEmpty() || "/".equals(path)) {
+                        view.loadUrl(HOME_URL);
+                        return true;
+                    }
                     return false;
                 }
+                // 站外 http/https 链接交给系统浏览器
+                if ("http".equals(url.getScheme()) || "https".equals(url.getScheme())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, url));
+                    } catch (Exception ignored) {
+                    }
+                    return true;
+                }
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
+                    startActivity(new Intent(Intent.ACTION_VIEW, url));
                 } catch (Exception ignored) {
                 }
                 return true;
-            }
-
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                // 断网时主页面加载失败，回退到内置离线页，避免白屏
-                if (request.isForMainFrame()) {
-                    view.loadUrl(OFFLINE_URL);
-                }
-            }
-
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                // 兜底：直接隐藏「安装到主屏幕」入口与 PWA 提示条，不依赖前端 UA 检测是否已部署
-                view.evaluateJavascript(
-                        "(function(){var b=document.querySelector('.more-foot .more-ghost[onclick*=\"installPwa\"]');if(b)b.style.display='none';var p=document.getElementById('pwaBanner');if(p)p.hidden=true;})()",
-                        null
-                );
             }
         });
 
@@ -86,13 +96,6 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.saveState(outState);
         }
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        // 主动把 Cookie 落盘，避免进程被杀时丢失刚写入的会话
-        CookieManager.getInstance().flush();
     }
 
     @Override

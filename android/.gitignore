@@ -12,3 +12,6 @@ local.properties
 /captures
 .externalNativeBuild/
 .cxx/
+
+# 前端资源由 copyFrontend 任务在构建时从 ../frontend 生成
+app/src/main/assets/

@@ -10,8 +10,8 @@ android {
         applicationId "com.nutriai.app"
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "2.0"
     }
 
     buildTypes {
@@ -25,3 +25,31 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
+
+// 构建前把前端纯本地资源复制进 assets，随 APK 打包，无需后端服务器
+tasks.register('copyFrontend') {
+    doLast {
+        def srcDir = file("${rootDir}/../frontend")
+        def dstDir = file("${projectDir}/src/main/assets")
+        dstDir.deleteDir()
+        dstDir.mkdirs()
+        copy {
+            from(srcDir) {
+                include 'index.html'
+                include 'favicon.svg'
+                include 'manifest.webmanifest'
+                include 'css/**'
+                include 'js/**'
+                include 'vendor/**'
+                include 'icons/**'
+                include 'data/**'
+            }
+            into dstDir
+        }
+    }
+}
+tasks.named('preBuild') { dependsOn('copyFrontend') }

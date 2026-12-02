@@ -13,7 +13,7 @@
     <title>NutriAI · 智能营养推荐</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/icon-180.png">
-    <link rel="manifest" href="manifest.webmanifest?v=20261125">
+    <link rel="manifest" href="manifest.webmanifest?v=20261202">
     <script>
         // 尽早捕获安装事件：SW 已持久化时 beforeinstallprompt 可能在 defer 脚本执行前触发，错过则安装按钮只能走兜底
         window.__deferredPwaPrompt = null;
@@ -30,9 +30,9 @@
             }
         } catch (e) { /* ignore */ }
     </script>
-    <link rel="stylesheet" href="css/style.css?v=20261125">
-    <link rel="stylesheet" href="css/assistant.css?v=20261125">
-    <link rel="stylesheet" href="css/editorial.css?v=20261125">
+    <link rel="stylesheet" href="css/style.css?v=20261202">
+    <link rel="stylesheet" href="css/assistant.css?v=20261202">
+    <link rel="stylesheet" href="css/editorial.css?v=20261202">
     <script defer src="vendor/chart.umd.min.js"></script>
     <script defer src="vendor/marked.min.js"></script>
 </head>
@@ -1151,6 +1151,20 @@
         </div>
     </div>
 
+    <!-- 账户切换弹窗 -->
+    <div id="accountModal" class="modal account-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+        <div class="modal-backdrop" onclick="closeAccountSwitcher()"></div>
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeAccountSwitcher()" aria-label="关闭">✕</button>
+            <h3 id="accountModalTitle" class="detail-title">切换账户</h3>
+            <p class="modal-hint">每个账户的数据独立保存，切换后不会相互影响。</p>
+            <div id="accountList" class="account-list"></div>
+            <div class="confirm-actions">
+                <button type="button" class="btn-primary" onclick="createAccountPrompt()">＋ 新建账户</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 移动端「更多」面板 -->
     <div class="more-sheet" id="moreSheet" aria-hidden="true">
         <div class="more-backdrop" onclick="closeMoreSheet()"></div>
@@ -1171,7 +1185,7 @@
             <div class="more-foot">
                 <button class="more-ghost" onclick="closeMoreSheet();openInstallChoices()">⬇ 安装应用</button>
                 <button class="more-ghost" onclick="toggleDarkMode();closeMoreSheet()">◐ 切换深浅色</button>
-                <button class="more-ghost" onclick="closeMoreSheet();logout()">↩ 退出登录</button>
+                <button class="more-ghost" onclick="closeMoreSheet();openAccountSwitcher()">⇄ 切换账户</button>
             </div>
         </div>
     </div>
@@ -1228,10 +1242,10 @@
         <p><strong>NutriAI</strong> · 认真吃饭，慢慢变好 · 数据仅供参考，具体饮食建议请咨询专业医生或营养师</p>
     </footer>
 
-    <script defer src="js/db.js?v=20261130"></script>
+    <script defer src="js/db.js?v=20261202"></script>
     <script defer src="js/ai.js?v=20261130"></script>
-    <script defer src="js/localApi.js?v=20261130"></script>
-    <script defer src="js/app.js?v=20261125"></script>
-    <script defer src="js/assistant.js?v=20261125"></script>
+    <script defer src="js/localApi.js?v=20261202"></script>
+    <script defer src="js/app.js?v=20261202"></script>
+    <script defer src="js/assistant.js?v=20261202"></script>
 </body>
 </html>

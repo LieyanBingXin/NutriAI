@@ -3,9 +3,15 @@
    依赖: app.js (currentUser, API, showToast, escHtml)
    ================================================================ */
 let assistantBoardCache = null;
-const PICKS_KEY = 'nutriai_rail_picks_v2';
-const SESSION_TAGS_KEY = 'nutriai_session_tags_v1';
-const CHAT_HISTORY_KEY = 'nutriai_chat_history_v1';
+// 会话相关数据按账户隔离：默认账户沿用旧 key，其余账户追加账户 id 后缀
+const _ACCOUNT_SUFFIX = (function () {
+    let acc = '';
+    try { acc = (window.DB && window.DB.currentAccountId) ? window.DB.currentAccountId() : ''; } catch (e) { acc = ''; }
+    return (acc && acc !== 'default') ? ('_' + acc) : '';
+})();
+const PICKS_KEY = 'nutriai_rail_picks_v2' + _ACCOUNT_SUFFIX;
+const SESSION_TAGS_KEY = 'nutriai_session_tags_v1' + _ACCOUNT_SUFFIX;
+const CHAT_HISTORY_KEY = 'nutriai_chat_history_v1' + _ACCOUNT_SUFFIX;
 const CHAT_MAX_MESSAGES = 50;
 let sessionTags = [];
 let conversationMemory = [];

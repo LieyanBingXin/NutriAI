@@ -91,7 +91,6 @@ public class SecurityConfig {
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.ALWAYS)
                         .sessionFixation(fixation -> fixation.migrateSession())
-                        .maximumSessions(1)
                 )
                 .headers(headers -> headers
                         .frameOptions(frame -> frame.deny())
@@ -132,6 +131,8 @@ public class SecurityConfig {
                             "/reset-password",
                             "/reset-password.html",
                             "/api/health",
+                            "/api/app/config",
+                            "/api/app/download-apk",
                             "/api/recommend",
                             "/api/recommend/stream",
                             "/api/recommend/goals"

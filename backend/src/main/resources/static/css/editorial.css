@@ -860,6 +860,38 @@ html.dark .diary-item-meal { color: #cfe6d5 !important; background: #2a3b2d !imp
   background: var(--surface) !important; border: 1px solid var(--line) !important;
   border-radius: var(--radius) !important; padding: 18px !important; margin-bottom: 16px;
 }
+.form-hint { font-size: .72rem; color: var(--faint); margin-top: 12px; }
+
+/* ---------------- AI 健康周报 ---------------- */
+.report-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.report-meta > span {
+  font-size: .72rem; color: var(--muted); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.report-meta .report-source { color: var(--forest-2); border-color: rgba(16,185,129,.35); }
+.report-content {
+  background: var(--surface) !important; border: 1px solid var(--line) !important;
+  border-radius: var(--radius) !important; padding: 26px 28px !important;
+  box-shadow: var(--shadow-card) !important; font-size: .9rem; line-height: 1.8; color: var(--ink-2);
+}
+.report-content h1 { font-size: 1.35rem; font-weight: 800; color: var(--ink); margin: 0 0 14px; letter-spacing: -.02em; }
+.report-content h2 { font-size: 1.08rem; font-weight: 750; color: var(--ink); margin: 20px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.report-content h2:first-child { margin-top: 0; }
+.report-content h3 { font-size: .98rem; font-weight: 650; color: var(--ink); margin: 14px 0 6px; }
+.report-content p { margin: 6px 0; }
+.report-content ul, .report-content ol { margin: 6px 0; padding-left: 22px; }
+.report-content li { margin: 3px 0; }
+.report-content strong { font-weight: 700; color: var(--ink); }
+.report-content em { color: var(--forest-2); }
+.report-content blockquote { border-left: 3px solid var(--mint); margin: 10px 0; padding: 6px 14px; color: var(--muted); }
+.report-content code { font-family: 'SF Mono','Fira Code','Consolas',monospace; font-size: .85em; background: var(--surface-3); padding: 1px 5px; border-radius: 4px; }
+.report-content pre { background: var(--surface-3); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin: 10px 0; }
+.report-content hr { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
+.report-content table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .82rem; }
+.report-content th { background: var(--surface-3); padding: 8px 10px; text-align: left; font-weight: 600; color: var(--ink); border-bottom: 2px solid var(--line-2); }
+.report-content td { padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.report-placeholder { color: var(--faint); text-align: center; padding: 40px 20px; font-size: .88rem; }
 
 /* ---------------- list pages ---------------- */
 .history-list, .favorites-list, .recipebook-list { display: grid; gap: 10px; }
@@ -970,8 +1002,6 @@ html.dark .summary-card { background: linear-gradient(150deg, #232a1e, var(--sur
 .modal-tab.active { color: var(--forest); border-bottom-color: var(--forest); }
 .auth-form { display: flex; flex-direction: column; gap: 14px; }
 .auth-form .btn-full { width: 100%; }
-.auth-demo-hint { background: var(--surface-2) !important; border: 1px dashed var(--line-2) !important; color: var(--muted) !important; font-size: .74rem; padding: 10px; border-radius: 12px; text-align: center; }
-.auth-demo-hint b { color: var(--forest); }
 .form-error { color: var(--danger); font-size: .76rem; min-height: 16px; }
 .detail-title { font-size: 1.1rem; font-weight: 750; margin: 0 0 12px; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
@@ -1025,6 +1055,21 @@ html.dark .toast.warning { background: #f0c36b; color: #1a1206; }
 .more-item span { font-size: 1.05rem; }
 .more-foot { display: flex; gap: 8px; margin-top: 12px; }
 .more-ghost { flex: 1; padding: 11px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--muted); font: inherit; font-size: .78rem; }
+
+/* ---------------- install choices ---------------- */
+.install-choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.install-choice {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface-2); color: var(--ink-2); font: inherit; text-align: left; cursor: pointer;
+}
+.install-choice:hover { border-color: var(--line-2); }
+.install-choice-icon { font-size: 1.45rem; line-height: 1; }
+.install-choice-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.install-choice-body b { font-size: .88rem; }
+.install-choice-body small { font-size: .7rem; color: var(--muted); }
+.install-choice-arrow { color: var(--faint); font-size: 1.25rem; }
+.install-cancel { width: 100%; }
 
 /* ---------------- PWA banner ---------------- */
 .pwa-banner {

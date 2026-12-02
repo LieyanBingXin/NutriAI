@@ -736,5 +736,155 @@
     "aliases": ["白芝麻", "黑芝麻", "芝麻粒"],
     "per100g": { "calories": 573, "protein": 17.7, "carbs": 23.4, "fat": 49.7, "fiber": 11.8 },
     "category": "坚果"
+  },
+  {
+    "name": "可乐",
+    "aliases": ["可口可乐", "百事可乐", "碳酸饮料"],
+    "per100g": { "calories": 43, "protein": 0, "carbs": 10.6, "fat": 0, "fiber": 0 },
+    "category": "饮品"
+  },
+  {
+    "name": "奶茶（全糖）",
+    "aliases": ["奶茶", "珍珠奶茶", "波霸奶茶"],
+    "per100g": { "calories": 60, "protein": 0.8, "carbs": 9.0, "fat": 2.2, "fiber": 0 },
+    "category": "饮品"
+  },
+  {
+    "name": "黑咖啡",
+    "aliases": ["美式咖啡", "清咖", "无糖咖啡"],
+    "per100g": { "calories": 2, "protein": 0.1, "carbs": 0.4, "fat": 0, "fiber": 0 },
+    "category": "饮品"
+  },
+  {
+    "name": "拿铁咖啡",
+    "aliases": ["拿铁", "牛奶咖啡", "卡布奇诺"],
+    "per100g": { "calories": 45, "protein": 2.5, "carbs": 4.5, "fat": 2.5, "fiber": 0 },
+    "category": "饮品"
+  },
+  {
+    "name": "橙汁",
+    "aliases": ["鲜榨橙汁", "橙汁饮料"],
+    "per100g": { "calories": 45, "protein": 0.7, "carbs": 10.4, "fat": 0.2, "fiber": 0.2 },
+    "category": "饮品"
+  },
+  {
+    "name": "啤酒",
+    "aliases": ["生啤", "罐装啤酒", "精酿啤酒"],
+    "per100g": { "calories": 43, "protein": 0.5, "carbs": 3.5, "fat": 0, "fiber": 0 },
+    "category": "饮品"
+  },
+  {
+    "name": "绿茶（无糖）",
+    "aliases": ["绿茶", "龙井", "茶"],
+    "per100g": { "calories": 0, "protein": 0, "carbs": 0, "fat": 0, "fiber": 0 },
+    "category": "饮品"
+  },
+  {
+    "name": "薯片",
+    "aliases": ["土豆片", "膨化薯片"],
+    "per100g": { "calories": 547, "protein": 6.8, "carbs": 53.0, "fat": 35.0, "fiber": 3.1 },
+    "category": "零食"
+  },
+  {
+    "name": "牛奶巧克力",
+    "aliases": ["巧克力", "巧克力块", "巧克力糖"],
+    "per100g": { "calories": 535, "protein": 7.5, "carbs": 59.0, "fat": 30.0, "fiber": 3.4 },
+    "category": "零食"
+  },
+  {
+    "name": "曲奇饼干",
+    "aliases": ["饼干", "曲奇", "奶油饼干"],
+    "per100g": { "calories": 433, "protein": 9.0, "carbs": 71.0, "fat": 13.0, "fiber": 2.0 },
+    "category": "零食"
+  },
+  {
+    "name": "奶油蛋糕",
+    "aliases": ["蛋糕", "生日蛋糕", "奶油蛋糕卷"],
+    "per100g": { "calories": 347, "protein": 6.0, "carbs": 50.0, "fat": 14.0, "fiber": 0.8 },
+    "category": "零食"
+  },
+  {
+    "name": "冰淇淋",
+    "aliases": ["雪糕", "冰激凌", "甜筒"],
+    "per100g": { "calories": 207, "protein": 3.5, "carbs": 24.0, "fat": 11.0, "fiber": 0.7 },
+    "category": "零食"
+  },
+  {
+    "name": "爆米花",
+    "aliases": ["爆玉米花", "影院爆米花"],
+    "per100g": { "calories": 459, "protein": 12.0, "carbs": 78.0, "fat": 12.0, "fiber": 14.5 },
+    "category": "零食"
+  },
+  {
+    "name": "酸辣土豆丝",
+    "aliases": ["醋溜土豆丝", "酸辣土豆"],
+    "per100g": { "calories": 80, "protein": 2.0, "carbs": 14.0, "fat": 2.5, "fiber": 1.0 },
+    "category": "家常菜"
+  },
+  {
+    "name": "回锅肉",
+    "aliases": ["回锅肉片", "川味回锅肉"],
+    "per100g": { "calories": 220, "protein": 12.0, "carbs": 4.0, "fat": 18.0, "fiber": 1.0 },
+    "category": "家常菜"
+  },
+  {
+    "name": "白灼虾",
+    "aliases": ["白焯虾", "白灼基围虾"],
+    "per100g": { "calories": 90, "protein": 18.0, "carbs": 1.0, "fat": 1.0, "fiber": 0 },
+    "category": "家常菜"
+  },
+  {
+    "name": "蒸蛋羹",
+    "aliases": ["鸡蛋羹", "水蒸蛋", "炖蛋"],
+    "per100g": { "calories": 65, "protein": 5.0, "carbs": 1.5, "fat": 4.5, "fiber": 0 },
+    "category": "家常菜"
+  },
+  {
+    "name": "凉拌黄瓜",
+    "aliases": ["拍黄瓜", "凉拌青瓜"],
+    "per100g": { "calories": 40, "protein": 1.0, "carbs": 5.0, "fat": 2.0, "fiber": 0.5 },
+    "category": "家常菜"
+  },
+  {
+    "name": "韭菜炒鸡蛋",
+    "aliases": ["韭菜炒蛋", "韭黄炒蛋"],
+    "per100g": { "calories": 110, "protein": 6.0, "carbs": 4.0, "fat": 8.0, "fiber": 1.0 },
+    "category": "家常菜"
+  },
+  {
+    "name": "木须肉",
+    "aliases": ["木樨肉", "苜蓿肉"],
+    "per100g": { "calories": 130, "protein": 9.0, "carbs": 6.0, "fat": 8.0, "fiber": 1.0 },
+    "category": "家常菜"
+  },
+  {
+    "name": "红烧鲫鱼",
+    "aliases": ["红烧鱼", "烧鲫鱼", "红烧鱼块"],
+    "per100g": { "calories": 120, "protein": 16.0, "carbs": 2.0, "fat": 5.0, "fiber": 0 },
+    "category": "家常菜"
+  },
+  {
+    "name": "清炒时蔬",
+    "aliases": ["炒青菜", "清炒蔬菜", "蒜蓉青菜"],
+    "per100g": { "calories": 50, "protein": 2.0, "carbs": 5.0, "fat": 3.0, "fiber": 1.5 },
+    "category": "家常菜"
+  },
+  {
+    "name": "米粉（煮）",
+    "aliases": ["米粉", "汤米粉", "炒米粉"],
+    "per100g": { "calories": 110, "protein": 1.5, "carbs": 25.0, "fat": 0.2, "fiber": 0.5 },
+    "category": "主食"
+  },
+  {
+    "name": "河粉（煮）",
+    "aliases": ["河粉", "汤河粉", "沙河粉"],
+    "per100g": { "calories": 108, "protein": 2.0, "carbs": 24.0, "fat": 0.3, "fiber": 0.5 },
+    "category": "主食"
+  },
+  {
+    "name": "年糕",
+    "aliases": ["白年糕", "糯米年糕", "炒年糕"],
+    "per100g": { "calories": 156, "protein": 3.0, "carbs": 34.0, "fat": 0.3, "fiber": 0.6 },
+    "category": "主食"
   }
 ]

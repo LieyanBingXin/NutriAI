@@ -1,5 +1,5 @@
 /* NutriAI PWA service worker — app shell cache + offline fallback */
-const VERSION = 'nutriai-v20261123-3';
+const VERSION = 'nutriai-v20261125-3';
 const SHELL = [
   '/',
   '/index.html',
@@ -12,6 +12,7 @@ const SHELL = [
   '/vendor/chart.umd.min.js',
   '/vendor/marked.min.js',
   '/favicon.svg',
+  '/icons/icon-180.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png'
 ];

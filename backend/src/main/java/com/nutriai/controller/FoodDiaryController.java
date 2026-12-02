@@ -69,6 +69,13 @@ public class FoodDiaryController {
         return ApiResponse.success(foodDiaryService.getWeeklySummary(userId, endDate));
     }
 
+    @GetMapping("/trend")
+    public ApiResponse<List<DailyNutritionDto>> trend(
+            @RequestParam(defaultValue = "30") int days) {
+        Long userId = requireUserId();
+        return ApiResponse.success(foodDiaryService.getTrendSummary(userId, days));
+    }
+
     @GetMapping("/weekly-compare")
     public ApiResponse<Map<String, Object>> weeklyCompare() {
         Long userId = requireUserId();

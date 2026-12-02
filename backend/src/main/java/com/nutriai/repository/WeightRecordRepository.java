@@ -26,5 +26,7 @@ public interface WeightRecordRepository extends JpaRepository<WeightRecord, Long
 
     Optional<WeightRecord> findFirstByUserIdOrderByRecordDateDesc(Long userId);
 
+    Optional<WeightRecord> findFirstByUserIdOrderByCreatedAtDesc(Long userId);
+
     long countByUserId(Long userId);
 }

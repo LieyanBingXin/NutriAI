@@ -64,6 +64,10 @@ nutriai:
   # 首次启动且演示账号不存在时，自动创建 demo2026 演示数据
   demo-data:
     enabled: ${DEMO_DATA:true}
+  # 安卓 APK 下载地址（GitHub Release 发布后可用，作为外链备用）
+  apk-download-url: ${APK_DOWNLOAD_URL:https://github.com/LieyanBingXin/NutriAI/releases/download/apk-latest/NutriAI.apk}
+  # 安卓 APK 文件在本机路径（后端直接返回该文件供下载，不依赖 GitHub）
+  apk-file-path: ${APK_FILE_PATH:./data/NutriAI.apk}
 
 logging:
   level:

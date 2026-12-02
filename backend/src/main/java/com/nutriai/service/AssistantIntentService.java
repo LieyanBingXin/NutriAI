@@ -22,6 +22,7 @@ public class AssistantIntentService {
 
     private final FoodDiaryService foodDiaryService;
     private final WeightTrackerService weightTrackerService;
+    private final WaterIntakeService waterIntakeService;
     private final FoodPreferenceService foodPreferenceService;
     private final FridgeService fridgeService;
     private final AiCoachService aiCoachService;
@@ -38,13 +39,14 @@ public class AssistantIntentService {
             "【你的能力】你可以理解用户需求并提议操作，但所有写入操作需用户点击确认按钮后才会执行：\n" +
             "1. 识别体重记录 → 出示确认卡让用户确认\n" +
             "2. 识别饮食日记 → 出示确认卡（食物名 + 餐别 + 克重 + 热量）\n" +
-            "3. 识别食物偏好（喜欢/讨厌） → 出示确认卡\n" +
-            "4. 识别冰箱食材添加/移除 → 出示确认卡\n" +
-            "5. 识别用户画像更新（年龄/身高/体重/目标） → 出示确认卡\n" +
-            "6. 调用推荐引擎生成个性化食谱，结合今日缺口 + 冰箱食材 + 口味偏好\n" +
-            "7. 查询今日/本周饮食汇总、分析营养缺口、给出每日进度反馈\n" +
-            "8. 识别 AI 角色设定需求（如「你扮演温柔的女友」「用古风说话」） → 提示用户到看板添加\n" +
-            "9. 撤销饮食记录 → 出示确认卡\n" +
+            "3. 识别饮水记录 → 出示确认卡（纯水/无糖水计入饮水；含糖饮料计入食物日记）\n" +
+            "4. 识别食物偏好（喜欢/讨厌） → 出示确认卡\n" +
+            "5. 识别冰箱食材添加/移除 → 出示确认卡\n" +
+            "6. 识别用户画像更新（年龄/身高/体重/目标） → 出示确认卡\n" +
+            "7. 调用推荐引擎生成个性化食谱，结合今日缺口 + 冰箱食材 + 口味偏好\n" +
+            "8. 查询今日/本周饮食汇总、分析营养缺口、给出每日进度反馈、查询饮水情况\n" +
+            "9. 识别 AI 角色设定需求（如「你扮演温柔的女友」「用古风说话」） → 提示用户到看板添加\n" +
+            "10. 撤销饮食记录 → 出示确认卡\n" +
             "\n" +
             "【AI 角色设定·重要】\n" +
             "- 系统上下文中可能包含「【AI 角色设定】」标签，这是用户在「我的看板」中设定的角色风格要求\n" +
@@ -56,6 +58,11 @@ public class AssistantIntentService {
             "- 当你想帮用户记录数据时，系统会自动生成确认按钮，你只需要自然地说「识别到XXX，要记入吗？」\n" +
             "- 不要假装已经执行（不要说「已记录」「已保存」），等用户点确认按钮后系统会处理\n" +
             "- 查询类操作（查进度、查缺口、推荐食谱）不需要确认，正常回复即可\n" +
+            "\n" +
+            "【饮水记录规则·重要】\n" +
+            "- 「喝水」「喝了 500ml 水」「补水」等纯水 / 无糖水（白开水、矿泉水、纯净水、温开水）→ 记入饮水记录\n" +
+            "- 「可乐」「奶茶」「果汁」「汽水」「咖啡」「拿铁」「牛奶」「豆浆」「酸奶」「啤酒」等含糖 / 含热量饮料 → 记入食物日记（有热量），不要记入饮水\n" +
+            "- 用户问「今天喝了多少水」→ 查询并回答今日饮水量与达标率\n" +
             "\n" +
             "【多轮对话规则·最最重要·违反必错】\n" +
             "- 你会收到「最近对话历史」。务必逐条阅读，理解当前对话走到哪一步\n" +
@@ -107,6 +114,8 @@ public class AssistantIntentService {
                 new IntentRule("WEEK_SUMMARY", this::isWeekSummaryIntent),
                 new IntentRule("WEIGHT_RECORD", this::isWeightRecordIntent),
                 new IntentRule("WEIGHT_QUERY", this::isWeightQueryIntent),
+                new IntentRule("WATER_QUERY", this::isWaterQueryIntent),
+                new IntentRule("WATER_RECORD", this::isWaterRecordIntent),
                 new IntentRule("FRIDGE_ADD", this::isFridgeAddIntent),
                 new IntentRule("FRIDGE_LIST", this::isFridgeListIntent),
                 new IntentRule("FRIDGE_CLEAR", this::isFridgeClearIntent),
@@ -435,6 +444,46 @@ public class AssistantIntentService {
                 resp.setReply("⚖️ 体重还没记过\n直接告诉我「今天 68 kg」我就记住啦");
                 return resp;
             }
+        }
+
+        // ========== 4.5 饮水查询 ==========
+        if ("WATER_QUERY".equals(intent)) {
+            try {
+                WaterStatsDto ws = waterIntakeService.getStats(userId);
+                double todayMl = ws.getTodayAmountMl() != null ? ws.getTodayAmountMl() : 0;
+                double targetMl = ws.getTargetMl() != null ? ws.getTargetMl() : WaterIntakeService.DAILY_TARGET_ML;
+                double pct = ws.getTodayPercent() != null ? ws.getTodayPercent() : 0;
+                double remain = targetMl - todayMl;
+                if (remain < 0) remain = 0;
+                String extra = todayMl == 0
+                        ? "今天还没记饮水哦，说「喝了 500ml 水」就能记一笔。"
+                        : (remain > 0 ? "还差 **" + Math.round(remain) + " ml**，继续补水 💪" : "已达标 ✅");
+                resp.setReply("💧 今日饮水\n\n· 已喝 **" + Math.round(todayMl) + " ml** / 目标 **"
+                        + Math.round(targetMl) + " ml**\n· 达标率 **" + Math.round(pct) + "%**，" + extra);
+                resp.setData(ws);
+                return resp;
+            } catch (Exception e) {
+                resp.setReply("饮水数据暂时没拿到，再试试？");
+                return resp;
+            }
+        }
+
+        // ========== 4.6 饮水记录（待确认） ==========
+        if ("WATER_RECORD".equals(intent)) {
+            double amount = extractWaterAmountMl(msg);
+            WaterIntakeRequest wr = new WaterIntakeRequest();
+            wr.setAmountMl(amount);
+            wr.setRecordDate(LocalDate.now());
+            String amountLabel = Math.round(amount) + " ml";
+            resp.setReply("识别到饮水：**" + amountLabel + "**，要记入饮水记录吗？");
+            resp.getPendingActions().add(AssistantChatResponse.PendingAction.create(
+                    "WATER_RECORD",
+                    "饮水 " + amountLabel,
+                    "/api/water",
+                    wr,
+                    "water"
+            ));
+            return resp;
         }
 
         // ========== 5. 冰箱记忆（待确认） ==========
@@ -993,6 +1042,45 @@ public class AssistantIntentService {
                 "我重了", "我瘦了", "现在多重", "现在多少斤", "现在多少kg");
     }
 
+    private boolean isWaterQueryIntent(String msg) {
+        if (isWaterRecordIntent(msg)) return false;
+        if (containsAny(msg, "奶茶", "可乐", "果汁", "汽水", "咖啡", "拿铁", "牛奶", "豆浆", "酸奶", "啤酒",
+                "雪碧", "饮料", "橙汁", "奶昔", "美式", "摩卡")) return false;
+        if (containsAny(msg, "水") && containsAny(msg, "喝", "饮", "补水")) return true;
+        return containsAny(msg, "饮水", "补水", "喝了多少", "喝多少", "喝了几杯", "喝了几口",
+                "水喝够", "水够了吗", "喝够");
+    }
+
+    private boolean isWaterRecordIntent(String msg) {
+        if (extractWaterAmountMl(msg) <= 0) return false;
+        // 含糖 / 含热量饮料 → 走食物日记，不算饮水
+        if (containsAny(msg, "奶茶", "可乐", "果汁", "汽水", "咖啡", "拿铁", "牛奶", "豆浆", "酸奶", "啤酒",
+                "雪碧", "饮料", "橙汁", "奶昔", "美式", "摩卡")) return false;
+        return containsAny(msg, "水", "喝", "饮", "补水", "白开水", "矿泉水", "纯净水", "温开水", "凉白开");
+    }
+
+    /** 从文本提取饮水量（ml）；支持 ml/毫升/cc、升、杯、瓶，无法识别返回 0 */
+    private double extractWaterAmountMl(String msg) {
+        if (msg == null || msg.isBlank()) return 0;
+        Matcher mm = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(?:ml|毫升|cc)", Pattern.CASE_INSENSITIVE).matcher(msg);
+        if (mm.find()) return Double.parseDouble(mm.group(1));
+        Matcher lm = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(?:升|公升|L)", Pattern.CASE_INSENSITIVE).matcher(msg);
+        if (lm.find()) return Double.parseDouble(lm.group(1)) * 1000;
+        Matcher cup = Pattern.compile("([半一两二三四五六七八九十\\d]+)\\s*杯").matcher(msg);
+        if (cup.find()) {
+            String n = cup.group(1);
+            double count = "半".equals(n) ? 0.5 : chineseNumberToInt(n);
+            if (count > 0) return count * 250;
+        }
+        Matcher bottle = Pattern.compile("([半一两二三四五六七八九十\\d]+)\\s*瓶").matcher(msg);
+        if (bottle.find()) {
+            String n = bottle.group(1);
+            double count = "半".equals(n) ? 0.5 : chineseNumberToInt(n);
+            if (count > 0) return count * 500;
+        }
+        return 0;
+    }
+
     private boolean isFridgeListIntent(String msg) {
         return containsAny(msg, "冰箱里有什么", "冰箱里有啥", "冰箱里现在", "冰箱还有啥", "冰箱有什么",
                 "冰箱有啥", "看看冰箱", "查冰箱", "看看我家有啥", "家里还有什么", "家里有啥", "我家有啥");
@@ -1028,10 +1116,12 @@ public class AssistantIntentService {
     }
 
     private boolean isFoodDiaryIntent(String msg) {
+        // 纯水/无糖水交给饮水分支处理；含糖/含热量饮料（奶茶、可乐等）才归饮食日记
+        if (containsAny(msg, "水") && containsAny(msg, "喝", "饮")) return false;
         boolean trigger = containsAny(msg, "吃了", "吃了一顿", "一顿吃", "今日份", "早餐吃", "午餐吃", "晚餐吃",
                 "今天吃了", "刚吃", "计入日记", "记日记", "记一下饮食", "加一条日记",
                 "打卡", "登记", "记录一下", "我吃了", "我刚吃", "报一下", "报一下今天",
-                "报一下我吃", "登记一下", "记一下今天吃的");
+                "报一下我吃", "登记一下", "记一下今天吃的", "喝了", "喝了一杯", "喝了一瓶");
         return trigger || looksLikeFoodList(msg);
     }
 

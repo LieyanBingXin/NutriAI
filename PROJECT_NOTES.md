@@ -1,9 +1,9 @@
 # NutriAI 项目笔记
 
 > 创建日期：2026-09-11
-> 最后更新：2026-11-18（第九周：视觉改版 + 移动端/PWA + Cloudflare Tunnel 公网上线，固定地址 https://nutri-ai.top）
-> 当前状态：✅ Java 21 + Spring Boot 3.2 + MySQL 8；68 个测试全部通过；已通过 Cloudflare Tunnel 实现公网访问（手动开关，不开机自启）
-> 第九周 PPT 草稿见 [docs/reports/NutriAI_Week9_PPT_Draft.md](docs/reports/NutriAI_Week9_PPT_Draft.md)，改版明细见 [docs/UI_REDESIGN_2026.md](docs/UI_REDESIGN_2026.md)，部署见 [deploy/README.md](deploy/README.md)
+> 最后更新：2026-11-25（第十周：饮水记录 + AI 健康周报 + AI 助手饮水意图分流；修复 Fat JAR 打包复发与 Cloudflare Tunnel IPv6 解析冲突）
+> 当前状态：✅ Java 21 + Spring Boot 3.2 + MySQL 8；饮水记录、AI 健康周报、AI 助手饮水意图分流前后端全链路验证通过；已通过 Cloudflare Tunnel 实现公网访问（手动开关，不开机自启）
+> 第九周 PPT 草稿见 [docs/reports/NutriAI_Week9_PPT_Draft.md](docs/reports/NutriAI_Week9_PPT_Draft.md)，第十周功能展示 PPT 草稿见 [docs/reports/NutriAI_Week10_PPT_Draft.md](docs/reports/NutriAI_Week10_PPT_Draft.md)，改版明细见 [docs/UI_REDESIGN_2026.md](docs/UI_REDESIGN_2026.md)，部署见 [deploy/README.md](deploy/README.md)
 
 ---
 
@@ -25,10 +25,10 @@
 - Cloudflare Tunnel（免费）：无需公网 IP、自带 HTTPS，走 Cloudflare 境外节点（延迟偏高但带宽充足）
 - 域名：`nutri-ai.top`（国内注册商购买，NS 已托管到 Cloudflare）
 - 隧道：Cloudflare Dashboard 创建，Tunnel ID `58156186-bce6-4477-ac17-41ace0909a49`
-- 配置：`C:\Users\Lenovo\.cloudflared\config.yml`，路由 `nutri-ai.top → http://localhost:8080`
+- 配置：`C:\Users\Lenovo\.cloudflared\config.yml`，路由 `nutri-ai.top → http://127.0.0.1:8080`（2026-11-25 由 localhost 改为 127.0.0.1，见第十周「Tunnel IPv6 修复」）
 - 客户端：`D:\cloudflared\cloudflared.exe`（版本 2026.11.1）
 
-链路：`https://nutri-ai.top → Cloudflare 节点 → cloudflared 隧道 → localhost:8080 (Spring Boot)`
+链路：`https://nutri-ai.top → Cloudflare 节点 → cloudflared 隧道 → 127.0.0.1:8080 (Spring Boot)`
 
 ### 脚本（手动开关，不做开机自启）
 
@@ -122,6 +122,134 @@
 · mvn clean package BUILD SUCCESS，68 测试全部通过
 · 桌面 1440×1000、安卓 412×915 逐页验证通过
 · PWA 资源 manifest/sw.js/offline.html/icons/vendor 全部 200
+```
+
+---
+
+## 第十周 · 饮水记录 + AI 健康周报（2026-11-25）
+
+> 目标：补齐「记录类」与「复盘类」两块缺口。饮水记录补上健康数据的饮水维度；AI 健康周报把近 7 天的饮食/体重/饮水聚合成一封可读周报。两者完全复用现有体重追踪的四层结构与 AI 调用链路，未引入任何新依赖。
+
+### 1. 饮水记录（WaterIntake）
+
+```
+后端四层（对齐体重追踪）：
+  · entity/WaterIntake.java            user_id + record_date 联合索引
+  · repository/WaterIntakeRepository.java
+  · service/WaterIntakeService.java    同一天多次记录自动累加、统计、CSV 导出
+  · controller/WaterIntakeController.java
+  · dto/WaterIntakeRequest / WaterIntakeDto / WaterStatsDto
+
+核心设计 —— 同一天累加：
+  人一天喝多次水，不能每喝一口新建一条。同 record_date 的记录会并到一条、
+  数量向上累加（不是覆盖），列表保持干净，统计口径正确。
+
+接口（全部需登录）：
+  POST   /api/water             新增记录（同一天自动累加）
+  GET    /api/water             分页列表
+  GET    /api/water/chart       近 N 天图表数据
+  GET    /api/water/stats       统计：今日量 / 目标(2000ml) / 百分比 / 周总量 / 周均 / 周天数 / 总记录数
+  DELETE /api/water/{id}        删除记录
+  GET    /api/water/export      导出 CSV
+
+前端（app.js，复用体重追踪页面结构）：
+  loadWaterData / renderWaterStats / renderWaterChart / renderWaterList /
+  showWaterForm / hideWaterForm / addWaterRecord / deleteWater / downloadWaterCsv
+  · 图表复用 Chart.js；页面内导航复用 section-nav；事件绑定复用 data-action 约定
+```
+
+### 2. AI 健康周报（WeeklyReport）
+
+```
+后端：
+  · service/WeeklyReportService.java    聚合近 7 天饮食/体重/饮水 → 拼 Prompt → AI 生成
+  · controller/WeeklyReportController.java   GET /api/report/weekly
+  · dto/WeeklyReportResponse.java        reportMarkdown / weekStart / weekEnd /
+                                          avgCalories / weightChangeKg / totalWaterMl / aiProvider
+
+降级策略：
+  AI 未配置时（provider=mock）自动回退为本地规则生成，周报始终可用，不因缺 API Key 报错。
+
+前端（assistant.js）：
+  loadWeeklyReport / renderWeeklyReport
+  · 复用全局 renderMarkdown / sanitizeHtml，marked.min.js 渲染 Markdown + XSS 清洗
+
+样式（editorial.css）：
+  .report-meta / .report-content / .report-placeholder / .form-hint，延续 Editorial 体系
+```
+
+### 3. Fat JAR 打包复发修复
+
+```
+问题（与第七周同类，再次出现）：
+  · mvn package 产出 553KB 瘦 jar，java -jar 报「没有主清单属性」
+  · 补 executions 后 repackage 报 Unable to rename —— 旧 java 进程（PID 44800）占用 jar 句柄
+
+根因：
+  · pom.xml 的 spring-boot-maven-plugin 又少了 <executions> 绑定 repackage（第七周补过一次，本次再次补上）
+  · 15:11 启动的旧实例 java 进程未退出，锁死 jar 文件导致 rename 失败
+
+修复：
+  · pom.xml 补 <executions><goal>repackage</goal></executions>
+  · 停掉旧 java 进程 → 重新 package → 生成 60MB Fat JAR
+
+验证：
+  · 启动日志 Found 12 JPA repository interfaces（+1 = WaterIntakeRepository）
+  · 登录 /api/auth/login → 200；饮水 CRUD 全链路 200；周报 /api/report/weekly → 200（2024 字符 Markdown）
+  · 同一天多次记录累加、删除后列表不再出现，均验证通过
+```
+
+### 4. AI 助手饮水意图分流（纯水→饮水，含糖饮料→饮食）
+
+```
+目标：让「喝了 300ml 水」直接落饮水记录，不再被误判成食物日记；「喝了一杯奶茶」这类含热量饮料仍归饮食日记，热量不漏记。
+
+意图优先级（AssistantIntentService 的 IntentRule 顺序）：
+  WATER_QUERY → WATER_RECORD → FOOD_DIARY
+
+判断规则：
+  · 饮水记录 isWaterRecordIntent：能提取数量（extractWaterAmountMl > 0）
+    + 不含含糖饮料触发词 + 含「水 / 喝 / 饮 / 补水 / 白开水 / 矿泉水 / 纯净水 / 温开水 / 凉白开」
+  · 饮水查询 isWaterQueryIntent：非记录意图 + 不含含糖饮料词
+    +「水 + 喝 / 饮 / 补水」或「饮水 / 补水 / 喝了多少 / 喝几杯 / 水喝够」等
+  · 食物日记 isFoodDiaryIntent：纯水 / 无糖水（含水 + 喝 / 饮）直接让给饮水分支；
+    含糖饮料靠「喝了 / 喝了一杯 / 喝了一瓶」触发词仍归饮食日记
+
+含糖 / 含热量饮料黑名单（不算饮水，走食物日记）：
+  奶茶 / 可乐 / 果汁 / 汽水 / 咖啡 / 拿铁 / 牛奶 / 豆浆 / 酸奶 / 啤酒 / 雪碧 / 饮料 / 橙汁 / 奶昔 / 美式 / 摩卡
+
+数量提取 extractWaterAmountMl：
+  · 300ml / 300毫升 / 300cc → 300
+  · 1.5升 / 1.5L → 1500
+  · 2杯 → 500（每杯 250ml，支持「半杯 / 两杯」中文数字）
+  · 1瓶 → 500（每瓶 500ml，支持中文数字）
+
+落地：
+  · WATER_RECORD → PendingAction 新增 WATER_RECORD 分支（按钮「确认记录」），确认后 POST /api/water
+  · WATER_QUERY → 走 /api/water/stats 返回今日饮水统计
+
+验证（AssistantIntentServiceTest）：
+  · 「喝了 300ml 水」→ 饮水记录；「今天喝了多少水」→ 饮水查询；「喝了一杯奶茶」→ 食物日记
+```
+
+### 5. Cloudflare Tunnel IPv6 解析修复（2026-11-25）
+
+```
+现象：
+  cloudflared 持续报错「dial tcp [::1]:8080: connectex: No connection could be made
+  because the target machine actively refused it」，公网 nutri-ai.top 无法访问
+
+根因：
+  · config.yml 的 ingress 写的是 http://localhost:8080
+  · Windows 下 localhost 优先解析为 IPv6 [::1]
+  · Spring Boot 默认只绑 IPv4 0.0.0.0，[::1]:8080 上没有监听 → 连接被拒
+
+修复：
+  · config.yml 的 ingress service 改为 http://127.0.0.1:8080（强制 IPv4）
+  · 重启 cloudflared 隧道生效
+
+验证：
+  · 后端 127.0.0.1:8080 → 200；cloudflared 不再报 [::1]:8080 拒绝
 ```
 
 ---
@@ -272,6 +400,13 @@ NutriAI/
 | ⭐ POST | `/api/favorite-recipes` | 添加收藏（第五周） |
 | ⭐ DELETE | `/api/favorite-recipes/{id}` | 删除收藏（第五周） |
 | ⭐ DELETE | `/api/favorite-recipes?recipeName=xxx` | 按名称删除收藏（第五周） |
+| ⭐ POST | `/api/water` | 新增饮水记录（同一天自动累加，第十周） |
+| ⭐ GET | `/api/water` | 饮水记录分页列表（第十周） |
+| ⭐ GET | `/api/water/chart` | 饮水近 N 天图表数据（第十周） |
+| ⭐ GET | `/api/water/stats` | 饮水统计（今日量/目标/百分比/周总量）（第十周） |
+| ⭐ DELETE | `/api/water/{id}` | 删除饮水记录（第十周） |
+| ⭐ GET | `/api/water/export` | 饮水 CSV 导出（第十周） |
+| ⭐ GET | `/api/report/weekly` | AI 健康周报（聚合近 7 天饮食/体重/饮水）（第十周） |
 
 ## 第八周功能新增（2026-11-11）
 

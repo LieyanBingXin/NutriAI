@@ -46,6 +46,7 @@ public class AssistantChatResponse {
             a.method = method;
             if ("FOOD_DIARY".equals(type)) a.confirmText = "记入日记";
             else if ("WEIGHT_RECORD".equals(type)) a.confirmText = "确认记录";
+            else if ("WATER_RECORD".equals(type)) a.confirmText = "确认记录";
             else if ("PERSONA_TAG".equals(type)) a.confirmText = "添加到 AI 设定";
             else if ("UNDO_DIARY".equals(type)) a.confirmText = "确认撤销";
             else if ("FRIDGE_CLEAR".equals(type)) a.confirmText = "确认清空";

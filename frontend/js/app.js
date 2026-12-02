@@ -113,6 +113,7 @@ function renderSideUser() {
             <span class="nav-avatar">${escHtml(initial)}</span>
             <span class="user-name">${escHtml(displayName)}</span>
             <button class="btn-icon" title="修改昵称" aria-label="修改昵称" onclick="editNickname()">✏</button>
+            <button class="btn-icon" title="切换账户" aria-label="切换账户" onclick="openAccountSwitcher()">⇄</button>
         </div>`;
 }
 
@@ -288,6 +289,7 @@ function showLoggedInUI() {
             <span class="nav-avatar">${escHtml(initial)}</span>
             <span class="user-name" id="userNameDisplay">${escHtml(displayName)}</span>
             <button class="btn-icon" title="修改昵称" aria-label="修改昵称" onclick="editNickname()">✏️</button>
+            <button class="btn-icon" title="切换账户" aria-label="切换账户" onclick="openAccountSwitcher()">⇄</button>
         </div>
     `;
     document.body.classList.add('logged-in');
@@ -503,6 +505,7 @@ async function updateNickname(displayName) {
         currentUser.displayName = profile.displayName;
         const nameEl = document.getElementById('userNameDisplay');
         if (nameEl) nameEl.textContent = profile.displayName;
+        window.DB.updateAccountName(window.DB.currentAccountId(), displayName);
         renderSideUser();
         showToast('昵称已更新', 'success');
     } catch (e) { showToast('更新失败', 'error'); }
@@ -510,6 +513,53 @@ async function updateNickname(displayName) {
 
 async function logout() {
     showToast('单机模式无需登出，你的数据都保存在本机', 'info');
+}
+
+/* ===== 账户切换 ===== */
+function openAccountSwitcher() {
+    const modal = document.getElementById('accountModal');
+    if (!modal) return;
+    renderAccountList();
+    modal.style.display = 'flex';
+}
+function closeAccountSwitcher() {
+    const modal = document.getElementById('accountModal');
+    if (modal) modal.style.display = 'none';
+}
+function renderAccountList() {
+    const list = document.getElementById('accountList');
+    if (!list) return;
+    const accounts = window.DB.listAccounts();
+    list.innerHTML = accounts.map(function (acc) {
+        const initial = (acc.displayName || '?').trim().charAt(0).toUpperCase();
+        const click = acc.current ? '' : `switchToAccount('${acc.id}')`;
+        return `
+            <div class="account-item${acc.current ? ' active' : ''}" onclick="${click}">
+                <span class="account-avatar">${escHtml(initial)}</span>
+                <span class="account-name">${escHtml(acc.displayName)}</span>
+                ${acc.current ? '<span class="account-badge">当前</span>' : '<span class="account-go">切换 ›</span>'}
+            </div>`;
+    }).join('');
+}
+function switchToAccount(id) {
+    if (!id || id === window.DB.currentAccountId()) return;
+    const target = window.DB.listAccounts().find(function (a) { return a.id === id; });
+    const name = target ? target.displayName : '该账户';
+    showConfirm('切换账户', '切换到「' + name + '」后，将重新加载应用并载入该账户的数据。是否继续？', async function () {
+        await window.DB.switchAccount(id);
+        location.reload();
+    });
+}
+function createAccountPrompt() {
+    showPrompt('新建账户', '请输入账户名称', '', function (name) {
+        if (!name || !name.trim()) return;
+        const acc = window.DB.createAccount(name.trim());
+        if (!acc) { showToast('创建失败', 'error'); return; }
+        showConfirm('切换账户', '账户「' + acc.displayName + '」已创建，是否立即切换到新账户？', async function () {
+            await window.DB.switchAccount(acc.id);
+            location.reload();
+        });
+    });
 }
 
 /* ===== AI 接口设置 ===== */

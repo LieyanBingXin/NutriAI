@@ -1112,14 +1112,6 @@ html.dark .detail-body .recipe-nutrition-note { background: #2b2314; color: #f0b
 /* 输入弹窗 */
 .prompt-modal .modal-content { max-width: 440px; width: min(440px, calc(100% - 32px)); }
 .prompt-modal .form-input { width: 100%; margin-bottom: 16px; }
-.auth-demo-hint {
-  margin: 12px 0 4px; padding: 9px 12px; border-radius: 10px; text-align: center;
-  font-size: .78rem; color: var(--muted);
-  background: var(--primary-soft); border: 1px dashed rgba(18, 183, 106, .35);
-}
-.auth-demo-hint b { color: var(--primary-deep); font-weight: 800; }
-html.dark .auth-demo-hint { background: #123326; border-color: #2a5a3f; color: #9db2a7; }
-html.dark .auth-demo-hint b { color: #7ee0ad; }
 .chart-fallback { padding: 26px; text-align: center; color: var(--muted); font-size: .88rem; }
 .nutrition-note { margin-top: 10px; font-size: 13px; color: var(--muted); }
 

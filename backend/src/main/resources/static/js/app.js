@@ -5,6 +5,7 @@ let currentRecPayload = null;
 let weightChart = null;
 let weeklyCalorieChart = null;
 let weeklyNutrientChart = null;
+let monthlyCalorieChart = null;
 let toastTimer = null;
 const recipeRenderCache = new Map();
 const favoriteRecipeNames = new Set();
@@ -84,7 +85,8 @@ async function readJson(res) {
 /* ===== 2026 Editorial UI：页面框架 / 侧栏 / 移动导航 / PWA ===== */
 const PAGE_TITLES = {
     assistant: 'AI 助手', board: '我的看板', diary: '食物日记', profile: '画像 & 推荐',
-    weight: '体重追踪', history: '推荐历史', favorites: '收藏食谱', recipebook: '我的食谱本'
+    weight: '体重追踪', water: '饮水记录', report: '健康周报',
+    history: '推荐历史', favorites: '收藏食谱', recipebook: '我的食谱本'
 };
 
 function updatePageChrome(name) {
@@ -141,14 +143,14 @@ function moreGo(name) {
 function initPwa() {
     // 套壳 APK：隐藏「安装到主屏幕」入口与提示条（WebView 里无法安装 PWA，也没这个必要）
     if (/NutriAIApp/i.test(navigator.userAgent)) {
-        const installBtn = document.querySelector('.more-foot .more-ghost[onclick*="installPwa"]');
+        const installBtn = document.querySelector('.more-foot .more-ghost[onclick*="openInstallChoices"]');
         if (installBtn) installBtn.style.display = 'none';
         const bannerEl = document.getElementById('pwaBanner');
         if (bannerEl) bannerEl.hidden = true;
         return;
     }
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch(() => { /* 离线增强失败不影响使用 */ });
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => { /* 离线增强失败不影响使用 */ });
     }
     const banner = document.getElementById('pwaBanner');
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
@@ -178,8 +180,56 @@ async function installPwa() {
         if (banner) banner.hidden = true;
         return;
     }
-    showToast('请点浏览器菜单 →「添加到主屏幕」', 'info', 4200);
+    // beforeinstallprompt 未触发：按原因给出针对性提示
+    let msg;
+    if (!window.isSecureContext) {
+        msg = '当前不是安全连接，无法安装。请用 https 或 localhost 访问';
+    } else if ('serviceWorker' in navigator && !navigator.serviceWorker.controller) {
+        msg = '应用还在准备中，请稍候片刻再点一次';
+    } else if (!window.matchMedia('(max-width: 760px)').matches) {
+        msg = '请点击浏览器地址栏右侧的「安装」图标';
+    } else {
+        msg = '请点浏览器菜单 →「添加到主屏幕」';
+    }
+    showToast(msg, 'info', 4600);
     if (banner) banner.hidden = true;
+}
+
+function openInstallChoices() {
+    const sheet = document.getElementById('installSheet');
+    if (!sheet) return;
+    sheet.classList.add('open');
+    sheet.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('sheet-open');
+}
+
+function closeInstallSheet() {
+    const sheet = document.getElementById('installSheet');
+    if (!sheet) return;
+    sheet.classList.remove('open');
+    sheet.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('sheet-open');
+}
+
+async function downloadApk() {
+    try {
+        const res = await apiFetch(`${API}/app/download-apk`);
+        if (!res.ok) {
+            showToast('APK 文件尚未上传，请先将 NutriAI.apk 放到服务器 data 目录', 'error', 4200);
+            return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'NutriAI.apk';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    } catch (e) {
+        showToast(e.message || '下载失败，请稍后重试', 'error', 3600);
+    }
 }
 
 function dismissPwa() {
@@ -298,6 +348,8 @@ function switchMainTab(name) {
         assistant: null,
         board: null,
         weight: 'weightSection',
+        water: 'waterSection',
+        report: 'reportSection',
         diary: 'foodDiarySection',
         history: 'historySection',
         favorites: 'favoritesSection'
@@ -321,6 +373,8 @@ function switchMainTab(name) {
         if (typeof refreshBoard === 'function') refreshBoard();
     }
     if (name === 'weight') loadWeightData();
+    else if (name === 'water') loadWaterData();
+    else if (name === 'report') loadWeeklyReport();
     else if (name === 'diary') loadFoodDiaryData();
     else if (name === 'history') loadHistory((typeof historyPage === 'number' ? historyPage : 0));
     else if (name === 'favorites') {
@@ -358,6 +412,14 @@ const SECTION_NAV = {
         { sel: '#weightStats', label: '概览', ico: '📊' },
         { sel: '[data-view="weight"] .chart-container', label: '趋势', ico: '📈' },
         { sel: '#weightList', label: '记录', ico: '📋' }
+    ],
+    water: [
+        { sel: '#waterStats', label: '概览', ico: '💧' },
+        { sel: '[data-view="water"] .chart-container', label: '趋势', ico: '📈' },
+        { sel: '#waterList', label: '记录', ico: '📋' }
+    ],
+    report: [
+        { sel: '#reportContent', label: '周报', ico: '📋' }
     ],
     diary: [
         { sel: '#coachPanel', label: 'AI 教练', ico: '💬' },
@@ -901,6 +963,7 @@ function initGlobalHandlers() {
             }
             if (action === 'delete-diary') { deleteFoodDiary(target.dataset.id); return; }
             if (action === 'weight-delete') { deleteWeight(target.dataset.id); return; }
+            if (action === 'water-delete') { deleteWater(target.dataset.id); return; }
             if (action === 'history-detail') { showHistoryDetail(target.dataset.id); return; }
             if (action === 'history-delete') { deleteHistory(target.dataset.id); return; }
             if (action === 'fav-view') {
@@ -1515,6 +1578,151 @@ async function deleteWeight(id) {
     });
 }
 
+/* ---------------- 饮水记录 ---------------- */
+let waterChart = null;
+
+async function loadWaterData() {
+    if (!currentUser) return;
+    try {
+        const [statsRes, chartRes, listRes] = await Promise.all([
+            apiFetch(`${API}/water/stats`),
+            apiFetch(`${API}/water/chart?days=30`),
+            apiFetch(`${API}/water?page=0&size=10`)
+        ]);
+        const statsData = await readJson(statsRes);
+        const chartData = await readJson(chartRes);
+        const listData = await readJson(listRes);
+        renderWaterStats(statsData.data);
+        renderWaterChart(chartData.data || []);
+        renderWaterList(listData.data || []);
+    } catch (e) { showToast(e.message || '加载饮水数据失败', 'error'); }
+}
+
+function renderWaterStats(s) {
+    if (!s || s.totalRecords === 0) {
+        document.getElementById('waterStats').innerHTML = '<div class="stat-item" style="grid-column:1/-1;color:#888;padding:20px;">暂无饮水记录，先记录今天的第一杯水吧</div>';
+        return;
+    }
+    const percent = Math.min(Math.round(s.todayPercent || 0), 999);
+    document.getElementById('waterStats').innerHTML = `
+        <div class="stat-item"><div class="stat-value">${Math.round(s.todayAmountMl || 0)}<small>ml</small></div><div class="stat-label">今日已喝</div></div>
+        <div class="stat-item"><div class="stat-value">${Math.round(s.targetMl || 2000)}<small>ml</small></div><div class="stat-label">每日目标</div></div>
+        <div class="stat-item"><div class="stat-value">${percent}%</div><div class="stat-label">今日达标率</div></div>
+        <div class="stat-item"><div class="stat-value">${Math.round(s.weekTotalMl || 0)}<small>ml</small></div><div class="stat-label">近7天累计</div></div>
+        <div class="stat-item"><div class="stat-value">${Math.round(s.weekAvgMl || 0)}<small>ml</small></div><div class="stat-label">近7天日均</div></div>
+        <div class="stat-item"><div class="stat-value">${s.weekDays} 天</div><div class="stat-label">近7天记录天数</div></div>
+    `;
+}
+
+function renderWaterChart(items) {
+    const canvas = document.getElementById('waterChart');
+    if (!canvas) return;
+    if (!window.Chart) {
+        const box = canvas.parentElement;
+        if (box) box.innerHTML = '<div class="chart-fallback">图表库加载失败（离线或 CDN 被拦截），请稍后刷新重试。</div>';
+        return;
+    }
+    const ctx = canvas.getContext('2d');
+    if (waterChart) waterChart.destroy();
+    const box = canvas.parentElement;
+    const oldEmpty = box ? box.querySelector('.chart-empty') : null;
+    if (!items || items.length === 0) {
+        if (oldEmpty) return;
+        canvas.style.display = 'none';
+        if (box) {
+            const div = document.createElement('div');
+            div.className = 'chart-empty';
+            div.innerHTML = '<strong>还没有饮水曲线</strong><span>记录第一条饮水后，这里会显示每日饮水量趋势。</span>';
+            box.appendChild(div);
+        }
+        return;
+    }
+    if (oldEmpty) oldEmpty.remove();
+    canvas.style.display = 'block';
+    const dark = isDarkMode();
+    const gridColor = dark ? 'rgba(255,255,255,.08)' : '#ece7db';
+    const tickColor = dark ? '#8ea79a' : '#8b978d';
+    const labels = items.map(i => i.recordDate);
+    const data = items.map(i => i.amountMl);
+    waterChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets: [{
+            label: '饮水量 (ml)',
+            data,
+            backgroundColor: 'rgba(59,130,246,0.35)',
+            borderColor: '#3b82f6',
+            borderWidth: 1.5,
+            borderRadius: 6
+        }]},
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: tickColor } },
+                y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor } }
+            }
+        }
+    });
+}
+
+function renderWaterList(page) {
+    const container = document.getElementById('waterList');
+    if (!page || !page.content || page.content.length === 0) {
+        container.innerHTML = '<div class="weight-list-empty">暂无记录</div>';
+        return;
+    }
+    container.innerHTML = page.content.map(r => `
+        <div class="weight-list-item">
+            <span class="weight-list-date">${escHtml(r.recordDate)}</span>
+            <span class="weight-list-weight">${Math.round(r.amountMl || 0)} ml</span>
+            <span class="weight-list-note">${escHtml(r.note || '')}</span>
+            <button type="button" class="btn-delete" data-action="water-delete" data-id="${escHtml(r.id)}">删除</button>
+        </div>
+    `).join('');
+}
+
+function showWaterForm() {
+    document.getElementById('waterAddForm').style.display = 'block';
+    document.getElementById('newWaterDate').value = (new Date().toISOString().slice(0, 10));
+}
+function hideWaterForm() { document.getElementById('waterAddForm').style.display = 'none'; }
+
+async function addWaterRecord() {
+    const amount = parseFloat(document.getElementById('newWaterAmount').value);
+    const date = document.getElementById('newWaterDate').value;
+    const note = document.getElementById('newWaterNote').value;
+    if (!amount || amount <= 0) return showToast('请输入有效的饮水量', 'error');
+    try {
+        const res = await fetch(`${API}/water`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amountMl: amount, recordDate: date, note })
+        });
+        const data = await res.json();
+        if (data.code === 200) {
+            showToast('已记录喝水 💧', 'success');
+            hideWaterForm();
+            document.getElementById('newWaterAmount').value = '';
+            loadWaterData();
+        } else showToast(data.message || '保存失败', 'error');
+    } catch (e) { showToast('网络错误', 'error'); }
+}
+
+async function deleteWater(id) {
+    showConfirm('删除饮水记录', '确定要删除这条饮水记录吗？', async () => {
+        try {
+            const res = await fetch(`${API}/water/${id}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (data.code === 200) { showToast('已删除', 'success'); loadWaterData(); }
+        } catch (e) { showToast('删除失败', 'error'); }
+    });
+}
+
+function downloadWaterCsv() {
+    downloadCsv(`${API}/water/export`, 'water_intake.csv');
+}
+
 let diaryPage = 0;
 let diaryTotalPages = 1;
 let diaryRequestSeq = 0;
@@ -1525,19 +1733,21 @@ async function loadFoodDiaryData() {
     try {
         diaryPage = 0;
         const filterDate = document.getElementById('fdFilterDate').value || localToday();
-        const [summaryRes, listRes, weeklyRes] = await Promise.all([
+        const [summaryRes, listRes, weeklyRes, trendRes] = await Promise.all([
             apiFetch(`${API}/food-diary/daily?date=${encodeURIComponent(filterDate)}`),
             apiFetch(`${API}/food-diary?page=0&size=20&date=${encodeURIComponent(filterDate)}`),
-            apiFetch(`${API}/food-diary/weekly`)
+            apiFetch(`${API}/food-diary/weekly`),
+            apiFetch(`${API}/food-diary/trend?days=30`)
         ]);
-        const [summaryData, listData, weeklyData] = await Promise.all([
-            readJson(summaryRes), readJson(listRes), readJson(weeklyRes)
+        const [summaryData, listData, weeklyData, trendData] = await Promise.all([
+            readJson(summaryRes), readJson(listRes), readJson(weeklyRes), readJson(trendRes)
         ]);
         if (seq !== diaryRequestSeq) return; // 丢弃过期响应
         diaryTotalPages = listData.data ? listData.data.totalPages || 1 : 1;
         renderDiarySummary(summaryData.data);
         renderDiaryList(listData.data || []);
         renderWeeklyReport(weeklyData.data || []);
+        renderMonthlyReport(trendData.data || []);
         loadWeeklyCompare();
     } catch (e) {
         if (seq === diaryRequestSeq) showToast(e.message || '加载食物日记失败', 'error');
@@ -1733,6 +1943,160 @@ async function saveFoodDiary() {
             loadFoodDiaryData();
         } else showToast(data.message || '保存失败', 'error');
     } catch (e) { showToast(e.message || '网络错误', 'error'); }
+}
+
+function renderMonthlyReport(monthlyData) {
+    const section = document.getElementById('monthlyReportSection');
+    if (!section) return;
+
+    if (!window.Chart) {
+        section.style.display = 'block';
+        section.innerHTML = '<div class="chart-fallback">图表库加载失败（离线或 CDN 被拦截），请稍后刷新重试。</div>';
+        return;
+    }
+
+    const daysWithData = (monthlyData || []).filter(d => d.totalCalories && d.totalCalories > 0);
+    if (!monthlyData || monthlyData.length === 0 || daysWithData.length === 0) {
+        section.style.display = 'none';
+        return;
+    }
+
+    section.style.display = 'block';
+
+    const dark = isDarkMode();
+    const gridColor = dark ? 'rgba(255,255,255,.08)' : '#eef3f0';
+    const tickColor = dark ? '#8ea79a' : '#9db0a8';
+    const legendColor = dark ? '#a9c0b4' : '#6b7f77';
+
+    const labels = monthlyData.map(d => {
+        const parts = d.date.split('-');
+        return parts[1] + '/' + parts[2];
+    });
+
+    const dateRange = document.getElementById('monthlyDateRange');
+    if (dateRange) {
+        const first = monthlyData[0].date;
+        const last = monthlyData[monthlyData.length - 1].date;
+        dateRange.textContent = first + ' ~ ' + last;
+    }
+
+    const calories = monthlyData.map(d => d.totalCalories || 0);
+    const calGoal = monthlyData.find(d => d.calorieGoal)?.calorieGoal;
+
+    renderMonthlyStats(monthlyData, daysWithData, calGoal);
+    renderMonthlyCalorieChart(labels, calories, calGoal, gridColor, tickColor, legendColor);
+}
+
+function renderMonthlyStats(monthlyData, daysWithData, calGoal) {
+    const box = document.getElementById('monthlyStats');
+    if (!box) return;
+
+    const totalCal = daysWithData.reduce((s, d) => s + (d.totalCalories || 0), 0);
+    const avgCal = Math.round(totalCal / daysWithData.length);
+    const sorted = [...daysWithData].sort((a, b) => (b.totalCalories || 0) - (a.totalCalories || 0));
+    const bestDay = sorted[0];
+
+    let onTargetDays = 0;
+    if (calGoal && calGoal > 0) {
+        onTargetDays = daysWithData.filter(d => {
+            const pct = ((d.totalCalories || 0) / calGoal) * 100;
+            return pct >= 85 && pct <= 115;
+        }).length;
+    }
+
+    const fmtDate = (d) => { const p = d.date.split('-'); return p[1] + '/' + p[2]; };
+
+    box.innerHTML = `
+        <div class="wstat-item">
+            <div class="wstat-value">${avgCal}</div>
+            <div class="wstat-unit">kcal</div>
+            <div class="wstat-label">日均热量</div>
+            ${calGoal ? `<div class="wstat-sub">目标 ${Math.round(calGoal)} kcal</div>` : ''}
+        </div>
+        <div class="wstat-item">
+            <div class="wstat-value">${daysWithData.length}</div>
+            <div class="wstat-unit">/ ${monthlyData.length} 天</div>
+            <div class="wstat-label">有记录天数</div>
+            <div class="wstat-sub">近 30 天</div>
+        </div>
+        <div class="wstat-item">
+            <div class="wstat-value">${onTargetDays}</div>
+            <div class="wstat-unit">天</div>
+            <div class="wstat-label">热量达标</div>
+            <div class="wstat-sub">85%-115% 目标</div>
+        </div>
+        <div class="wstat-item">
+            <div class="wstat-value">${bestDay.totalCalories || 0}</div>
+            <div class="wstat-unit">kcal</div>
+            <div class="wstat-label">最高日 · ${fmtDate(bestDay)}</div>
+            ${calGoal ? `<div class="wstat-sub">${Math.round((bestDay.totalCalories || 0) / calGoal * 100)}% 目标</div>` : ''}
+        </div>
+    `;
+}
+
+function renderMonthlyCalorieChart(labels, calories, calGoal, gridColor, tickColor, legendColor) {
+    const canvas = document.getElementById('monthlyCalorieChart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (monthlyCalorieChart) monthlyCalorieChart.destroy();
+
+    const datasets = [{
+        label: '热量摄入 (kcal)',
+        data: calories,
+        backgroundColor: calories.map(v => {
+            if (!calGoal) return 'rgba(18,183,106,0.55)';
+            const pct = v / calGoal;
+            if (pct >= 0.85 && pct <= 1.15) return 'rgba(34,197,94,0.6)';
+            if (pct > 1.15) return 'rgba(249,115,22,0.5)';
+            return 'rgba(239,68,68,0.45)';
+        }),
+        borderColor: calories.map(v => {
+            if (!calGoal) return '#12b76a';
+            const pct = v / calGoal;
+            if (pct >= 0.85 && pct <= 1.15) return '#22c55e';
+            if (pct > 1.15) return '#f97316';
+            return '#ef4444';
+        }),
+        borderWidth: 1.5,
+        borderRadius: 4,
+        borderSkipped: false
+    }];
+
+    if (calGoal && calGoal > 0) {
+        datasets.push({
+            label: '目标热量',
+            data: calories.map(() => calGoal),
+            type: 'line',
+            borderColor: 'rgba(148,163,184,0.6)',
+            borderDash: [6, 5],
+            pointRadius: 0,
+            borderWidth: 1.5,
+            fill: false
+        });
+    }
+
+    monthlyCalorieChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: true, labels: { color: legendColor, boxWidth: 14, boxHeight: 14 } }
+            },
+            scales: {
+                x: {
+                    ticks: { color: tickColor, maxTicksLimit: 15, autoSkip: true },
+                    grid: { color: gridColor }
+                },
+                y: {
+                    beginAtZero: true,
+                    ticks: { color: tickColor },
+                    grid: { color: gridColor }
+                }
+            }
+        }
+    });
 }
 
 function renderWeeklyReport(weeklyData) {

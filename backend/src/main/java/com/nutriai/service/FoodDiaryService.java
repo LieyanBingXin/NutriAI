@@ -173,6 +173,49 @@ public class FoodDiaryService {
         return result;
     }
 
+    /** 长期趋势：返回最近 N 天（默认30天）的每日营养聚合，用于趋势图与月报。 */
+    public List<DailyNutritionDto> getTrendSummary(Long userId, int days) {
+        int n = Math.max(1, Math.min(days, 90));
+        LocalDate end = LocalDate.now();
+        LocalDate start = end.minusDays(n - 1);
+
+        List<FoodDiary> all = foodDiaryRepository
+                .findByUserIdAndRecordDateBetween(userId, start, end);
+        UserProfile profile = userProfileRepository.findByUserId(userId).orElse(null);
+
+        List<DailyNutritionDto> result = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            LocalDate d = start.plusDays(i);
+            LocalDate finalD = d;
+            List<FoodDiary> items = all.stream()
+                    .filter(fd -> fd.getRecordDate().equals(finalD))
+                    .toList();
+
+            double totalCal = 0, totalPro = 0, totalCar = 0, totalFat = 0;
+            for (FoodDiary fd : items) {
+                if (fd.getCalories() != null) totalCal += fd.getCalories();
+                if (fd.getProtein() != null) totalPro += fd.getProtein();
+                if (fd.getCarbs() != null) totalCar += fd.getCarbs();
+                if (fd.getFat() != null) totalFat += fd.getFat();
+            }
+            double avgCal = items.isEmpty() ? 0 : totalCal / items.size();
+
+            DailyNutritionDto dto = new DailyNutritionDto(
+                    d.toString(),
+                    items.size(),
+                    Math.round(totalCal * 10) / 10.0,
+                    Math.round(totalPro * 10) / 10.0,
+                    Math.round(totalCar * 10) / 10.0,
+                    Math.round(totalFat * 10) / 10.0,
+                    Math.round(avgCal * 10) / 10.0,
+                    items.stream().map(FoodDiaryDto::from).toList()
+            );
+            attachGoalsAndPercents(profile, dto);
+            result.add(dto);
+        }
+        return result;
+    }
+
     public List<FoodDiaryDto> listForChart(Long userId, Integer days) {
         LocalDate since = days != null
                 ? LocalDate.now().minusDays(days)

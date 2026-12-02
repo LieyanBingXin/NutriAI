@@ -1917,3 +1917,42 @@ function estimateRecipeKcal(recipe) {
     }
     return null;
 }
+
+/* ---------------- AI 健康周报 ---------------- */
+async function loadWeeklyReport(force) {
+    if (!currentUser) { showToast('请先登录后再生成周报', 'error'); return; }
+    const btn = document.getElementById('reportRegenerateBtn');
+    const content = document.getElementById('reportContent');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 生成中…'; }
+    content.innerHTML = '<div class="report-placeholder">正在汇总你本周的饮食、体重与饮水数据…</div>';
+    try {
+        const res = await apiFetch(`${API}/report/weekly${force ? '?force=true' : ''}`);
+        const data = await readJson(res);
+        if (data.code !== 200) throw new Error(data.message || '生成失败');
+        renderWeeklyReport(data.data);
+    } catch (e) {
+        content.innerHTML = '<div class="report-placeholder err-text">' + escHtml(e.message || '生成失败') + '</div>';
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔄 生成本周报告'; }
+    }
+}
+
+function renderWeeklyReport(r) {
+    if (!r) return;
+    const content = document.getElementById('reportContent');
+    const meta = document.getElementById('reportMeta');
+    if (content) {
+        content.innerHTML = renderMarkdown(r.reportMarkdown || '') || '<div class="report-placeholder">暂无内容</div>';
+    }
+    if (meta) {
+        const delta = r.weightChangeKg || 0;
+        const deltaStr = delta > 0 ? '+' + delta : '' + delta;
+        meta.style.display = 'flex';
+        meta.innerHTML =
+            '<span>📅 ' + escHtml(r.weekStart || '') + ' ~ ' + escHtml(r.weekEnd || '') + '</span>' +
+            '<span>🔥 日均 ' + Math.round(r.avgCalories || 0) + ' kcal</span>' +
+            '<span>⚖️ 体重 ' + deltaStr + ' kg</span>' +
+            '<span>💧 饮水 ' + Math.round(r.totalWaterMl || 0) + ' ml</span>' +
+            '<span class="report-source">' + (r.aiProvider && r.aiProvider !== 'local' ? 'AI 生成 · ' + escHtml(r.aiProvider) : '本地规则生成') + '</span>';
+    }
+}

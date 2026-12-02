@@ -13,7 +13,7 @@
     <title>NutriAI · 智能营养推荐</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/icon-180.png">
-    <link rel="manifest" href="manifest.webmanifest?v=20261123">
+    <link rel="manifest" href="manifest.webmanifest?v=20261125">
     <script>
         // 尽早捕获安装事件：SW 已持久化时 beforeinstallprompt 可能在 defer 脚本执行前触发，错过则安装按钮只能走兜底
         window.__deferredPwaPrompt = null;
@@ -30,9 +30,9 @@
             }
         } catch (e) { /* ignore */ }
     </script>
-    <link rel="stylesheet" href="css/style.css?v=20261118a">
-    <link rel="stylesheet" href="css/assistant.css?v=20261118a">
-    <link rel="stylesheet" href="css/editorial.css?v=20261119b">
+    <link rel="stylesheet" href="css/style.css?v=20261125">
+    <link rel="stylesheet" href="css/assistant.css?v=20261125">
+    <link rel="stylesheet" href="css/editorial.css?v=20261125">
     <script defer src="vendor/chart.umd.min.js"></script>
     <script defer src="vendor/marked.min.js"></script>
 </head>
@@ -90,6 +90,14 @@
             <button class="app-tab side-link" data-target="weight" onclick="switchMainTab('weight')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
                 <span>体重追踪</span>
+            </button>
+            <button class="app-tab side-link" data-target="water" onclick="switchMainTab('water')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7c3.5 4.2 6 7.6 6 10.6A6 6 0 0 1 6 13.3c0-3 2.5-6.4 6-10.6z"/><path d="M9 14a3 3 0 0 0 3 3"/></svg>
+                <span>饮水记录</span>
+            </button>
+            <button class="app-tab side-link" data-target="report" onclick="switchMainTab('report')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 16v-5M12 16V8M16 16v-3"/></svg>
+                <span>健康周报</span>
             </button>
             <button class="app-tab side-link" data-target="history" onclick="switchMainTab('history')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
@@ -183,6 +191,10 @@
             <button class="app-tab" data-target="weight" onclick="switchMainTab('weight')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
                 体重追踪
+            </button>
+            <button class="app-tab" data-target="water" onclick="switchMainTab('water')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7c3.5 4.2 6 7.6 6 10.6A6 6 0 0 1 6 13.3c0-3 2.5-6.4 6-10.6z"/><path d="M9 14a3 3 0 0 0 3 3"/></svg>
+                饮水记录
             </button>
             <button class="app-tab" data-target="diary" onclick="switchMainTab('diary')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -617,6 +629,76 @@
         </section>
         </section>
 
+        <!-- 应用视图: 饮水记录 -->
+        <section class="app-view" data-view="water">
+        <section class="weight-section" id="waterSection" style="display:none;">
+            <div class="section-header">
+                <div class="section-title">
+                    <span class="section-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7c3.5 4.2 6 7.6 6 10.6A6 6 0 0 1 6 13.3c0-3 2.5-6.4 6-10.6z"/><path d="M9 14a3 3 0 0 0 3 3"/></svg>
+                    </span>
+                    <div>
+                        <div class="section-kicker">Hydration</div>
+                        <h2>饮水记录</h2>
+                    </div>
+                </div>
+                <button class="btn-secondary btn-sm" onclick="showWaterForm()">记录喝水</button>
+                <button class="btn-secondary btn-sm" onclick="downloadWaterCsv()">📥 CSV导出</button>
+            </div>
+
+            <div class="weight-stats" id="waterStats"></div>
+            <div class="chart-container">
+                <canvas id="waterChart"></canvas>
+            </div>
+
+            <div class="weight-add-form" id="waterAddForm" style="display:none;">
+                <div class="form-row-inline">
+                    <div class="form-group">
+                        <label>饮水量 (ml)</label>
+                        <input type="number" id="newWaterAmount" step="50" min="1" max="10000">
+                    </div>
+                    <div class="form-group">
+                        <label>日期</label>
+                        <input type="date" id="newWaterDate">
+                    </div>
+                    <div class="form-group">
+                        <label>备注</label>
+                        <input type="text" id="newWaterNote" placeholder="可选">
+                    </div>
+                    <div class="form-group inline-actions">
+                        <button class="btn-primary" onclick="addWaterRecord()">保存</button>
+                        <button class="btn-secondary" onclick="hideWaterForm()">取消</button>
+                    </div>
+                </div>
+                <div class="form-hint">同一天多次记录会自动累加，方便统计「今日已喝」。</div>
+            </div>
+
+            <div class="weight-list" id="waterList"></div>
+        </section>
+        </section>
+
+        <!-- 应用视图: 健康周报 -->
+        <section class="app-view" data-view="report">
+        <section class="weight-section" id="reportSection" style="display:none;">
+            <div class="section-header">
+                <div class="section-title">
+                    <span class="section-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 16v-5M12 16V8M16 16v-3"/></svg>
+                    </span>
+                    <div>
+                        <div class="section-kicker">Weekly Report</div>
+                        <h2>AI 健康周报</h2>
+                    </div>
+                </div>
+                <button class="btn-primary btn-sm" id="reportRegenerateBtn" onclick="loadWeeklyReport(true)">🔄 生成本周报告</button>
+            </div>
+            <div class="report-meta" id="reportMeta" style="display:none;"></div>
+            <div class="report-content" id="reportContent">
+                <div class="report-placeholder">点击「生成本周报告」，AI 会综合你本周的饮食、体重与饮水数据，给你一份专属周报。</div>
+            </div>
+        </section>
+        </section>
+
         <!-- 应用视图: 食物日记 -->
         <section class="app-view" data-view="diary">
         <!-- AI 教练面板 -->
@@ -710,6 +792,21 @@
             <div class="card weekly-compare-card" id="weeklyCompareCard" style="display:none;">
                 <div class="coach-card-head">📅 本周 vs 上周 摄入对比</div>
                 <div id="weeklyCompare"></div>
+            </div>
+
+            <div class="weekly-report-section" id="monthlyReportSection" style="display:none;">
+                <div class="weekly-report-head">
+                    <span class="weekly-icon">📆</span>
+                    <h3>本月饮食报告</h3>
+                    <span class="weekly-date-range" id="monthlyDateRange"></span>
+                </div>
+                <div class="weekly-stats" id="monthlyStats"></div>
+                <div class="chart-row">
+                    <div class="chart-container weekly-chart" id="monthlyCalorieChartContainer">
+                        <h4 class="chart-title">近 30 天热量趋势</h4>
+                        <canvas id="monthlyCalorieChart"></canvas>
+                    </div>
+                </div>
             </div>
 
             <div class="food-diary-add-form" id="foodDiaryAddForm" style="display:none;">
@@ -909,7 +1006,6 @@
                 </div>
                 <button type="submit" class="btn-primary btn-full">登录</button>
                 <div class="form-error" id="loginError"></div>
-                <div class="auth-demo-hint">演示账号：<b>demo2026</b> / <b>NutriAI@123</b></div>
                 <button type="button" class="btn-link auth-link" onclick="openForgotPassword()">忘记密码？</button>
             </form>
             <form id="registerForm" class="auth-form" style="display:none;">
@@ -1003,12 +1099,44 @@
                 <button class="more-item" data-target="history" onclick="moreGo('history')"><span>🕘</span>推荐历史</button>
                 <button class="more-item" data-target="favorites" onclick="moreGo('favorites')"><span>⭐</span>收藏食谱</button>
                 <button class="more-item" data-target="recipebook" onclick="moreGo('recipebook')"><span>📖</span>我的食谱本</button>
+                <button class="more-item" data-target="report" onclick="moreGo('report')"><span>📋</span>健康周报</button>
             </div>
             <div class="more-foot">
-                <button class="more-ghost" onclick="closeMoreSheet();installPwa()">⬇ 安装到主屏幕</button>
+                <button class="more-ghost" onclick="closeMoreSheet();openInstallChoices()">⬇ 安装应用</button>
                 <button class="more-ghost" onclick="toggleDarkMode();closeMoreSheet()">◐ 切换深浅色</button>
                 <button class="more-ghost" onclick="closeMoreSheet();logout()">↩ 退出登录</button>
             </div>
+        </div>
+    </div>
+
+    <!-- 安装应用选择弹窗 -->
+    <div class="more-sheet" id="installSheet" aria-hidden="true">
+        <div class="more-backdrop" onclick="closeInstallSheet()"></div>
+        <div class="more-panel" role="dialog" aria-modal="true" aria-label="安装应用">
+            <div class="more-grabber"></div>
+            <div class="more-head">
+                <span class="more-kicker">INSTALL</span>
+                <b>安装 NutriAI</b>
+            </div>
+            <div class="install-choices">
+                <button class="install-choice" onclick="closeInstallSheet();installPwa()">
+                    <span class="install-choice-icon">🏠</span>
+                    <span class="install-choice-body">
+                        <b>安装到主屏幕</b>
+                        <small>网页应用（PWA），桌面与手机浏览器均可</small>
+                    </span>
+                    <span class="install-choice-arrow">›</span>
+                </button>
+                <button class="install-choice" onclick="closeInstallSheet();downloadApk()">
+                    <span class="install-choice-icon">🤖</span>
+                    <span class="install-choice-body">
+                        <b>下载安卓 App</b>
+                        <small>原生 Android 安装包（APK）</small>
+                    </span>
+                    <span class="install-choice-arrow">›</span>
+                </button>
+            </div>
+            <button class="more-ghost install-cancel" onclick="closeInstallSheet()">取消</button>
         </div>
     </div>
 
@@ -1033,7 +1161,7 @@
         <p><strong>NutriAI</strong> · 认真吃饭，慢慢变好 · 数据仅供参考，具体饮食建议请咨询专业医生或营养师</p>
     </footer>
 
-    <script defer src="js/app.js?v=20261123a"></script>
-    <script defer src="js/assistant.js?v=20261118a"></script>
+    <script defer src="js/app.js?v=20261125"></script>
+    <script defer src="js/assistant.js?v=20261125"></script>
 </body>
 </html>

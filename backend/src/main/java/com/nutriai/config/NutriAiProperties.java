@@ -17,6 +17,12 @@ public class NutriAiProperties {
     private Cors cors = new Cors();
     private DemoData demoData = new DemoData();
 
+    /** 安卓 APK 下载地址，作为外链备用。 */
+    private String apkDownloadUrl = "https://github.com/LieyanBingXin/NutriAI/releases/download/apk-latest/NutriAI.apk";
+
+    /** 安卓 APK 文件在本机的路径，后端「下载安卓 App」直接返回该文件，实现自托管下载（不依赖 GitHub）。 */
+    private String apkFilePath = "./data/NutriAI.apk";
+
     @Data
     public static class Ai {
         private String provider = "mock";

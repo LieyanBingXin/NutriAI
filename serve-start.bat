@@ -46,7 +46,7 @@ if errorlevel 1 (
 
 REM ---- 启动后端 ----
 echo [1/3] 启动后端 (port %PORT%) ...
-start "NutriAI-Backend" "%JAVA_HOME%\bin\java.exe" -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -jar "%JAR%" --spring.profiles.active=%SPRING_PROFILE% --server.port=%PORT%
+start "NutriAI-Backend" /D "backend" "%JAVA_HOME%\bin\java.exe" -Xms128m -Xmx384m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=64m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -jar "target\nutri-ai-0.1.0.jar" --spring.profiles.active=%SPRING_PROFILE% --server.port=%PORT%
 
 REM ---- 等待后端起来 ----
 echo       等待后端启动 ...

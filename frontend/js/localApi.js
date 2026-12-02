@@ -40,6 +40,7 @@
     };
 
     async function init() {
+        window.DB.ensureDefaultAccount();
         if (!(await window.DB.getSetting('ai.endpoint', null))) {
             await window.DB.setSetting('ai.endpoint', 'https://api.deepseek.com/v1');
         }
@@ -47,7 +48,9 @@
             await window.DB.setSetting('ai.model', 'deepseek-chat');
         }
         if (!(await window.DB.getSetting(PROFILE_KEY, null))) {
-            await window.DB.setSetting(PROFILE_KEY, Object.assign({}, DEFAULT_PROFILE, { updatedAt: nowIso() }));
+            const acc = window.DB.currentAccount();
+            const displayName = (acc && acc.displayName) || DEFAULT_PROFILE.displayName;
+            await window.DB.setSetting(PROFILE_KEY, Object.assign({}, DEFAULT_PROFILE, { displayName: displayName, updatedAt: nowIso() }));
         }
     }
 

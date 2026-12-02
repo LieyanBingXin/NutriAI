@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class AssistantIntentServiceTest {
 
     private final AssistantIntentService service = new AssistantIntentService(
-            null, null, null, null, null, null, null, null, null, null);
+            null, null, null, null, null, null, null, null, null, null, null);
 
     @Test
     @DisplayName("空消息 → EMPTY")
@@ -58,6 +58,21 @@ class AssistantIntentServiceTest {
         assertEquals("WEIGHT_RECORD", service.matchIntent("刚称了 65 公斤"));
         assertEquals("WEIGHT_QUERY", service.matchIntent("我的体重记录"));
         assertEquals("WEIGHT_QUERY", service.matchIntent("看看体重变化"));
+    }
+
+    @Test
+    @DisplayName("饮水记录 / 查询 / 含糖饮料分流")
+    void waterIntentRouting() {
+        // 纯水 → 饮水记录
+        assertEquals("WATER_RECORD", service.matchIntent("喝了 300ml 水"));
+        assertEquals("WATER_RECORD", service.matchIntent("刚喝了 500 毫升白开水"));
+        assertEquals("WATER_RECORD", service.matchIntent("喝了两杯水"));
+        // 饮水查询
+        assertEquals("WATER_QUERY", service.matchIntent("今天喝了多少水"));
+        assertEquals("WATER_QUERY", service.matchIntent("饮水记录"));
+        // 含糖 / 含热量饮料 → 食物日记
+        assertEquals("FOOD_DIARY", service.matchIntent("喝了一杯奶茶"));
+        assertEquals("FOOD_DIARY", service.matchIntent("喝了一瓶可乐"));
     }
 
     @Test

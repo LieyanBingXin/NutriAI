@@ -526,7 +526,7 @@
     /* ===== 食物偏好 ===== */
     async function listPreferences() {
         const rows = await window.DB.all('foodPreferences');
-        rows.sort(function (a, b) { return (a.createdAt || '') > (b.createdAt || '') ? 1 : -1; });
+        rows.sort(function (a, b) { return (a.createdAt || '') > (b.createdAt || '') ? -1 : 1; });
         return ok(rows);
     }
 
@@ -2254,6 +2254,14 @@
         return sb ? sb.slice(0, -1) : null;
     }
 
+    function buildUserNotes(msg, tagNotes) {
+        const parts = [];
+        if (tagNotes && String(tagNotes).trim()) parts.push(tagNotes);
+        const m = (msg || '').trim();
+        if (m) parts.push('用户本轮原话：' + m);
+        return parts.length ? parts.join('；') : null;
+    }
+
     async function fallbackProfile() {
         const p = { gender: 'MALE', age: 30, heightCm: 170, weightKg: 65, activityLevel: 'MODERATE', healthGoal: 'MAINTAIN', tastePreferences: ['清淡'], region: null };
         try {
@@ -2579,13 +2587,15 @@
 
         if (intent === 'RE_RECOMMEND') {
             const tagNotes = buildEmphasizeNotes(emphasizeTags);
+            const notes = buildUserNotes(msg, tagNotes);
             try {
-                const rr = (await recommendMeals(profileCache, tagNotes)).data;
+                const rr = (await recommendMeals(profileCache, notes)).data;
                 resp.data = rr;
                 const prefix = containsAny(msg, ['别管', '不用管', '不管', '忽略', '别用', '不要用'])
                     ? '🥗 好的，这次不参考冰箱存货，重新给你推荐 👇\n\n' : '🥗 换一批来了 👇\n\n';
                 resp.reply = prefix + (rr.summary != null ? rr.summary : '');
                 resp.tips.push('想要更多可以说「换一批」，或者告诉我口味偏好');
+                try { await saveHistory(profileCache, rr, rr.aiProvider); } catch (e) {}
                 return ok(resp);
             } catch (e) {
                 resp.reply = (e && e.message) ? e.message : '推荐引擎暂时离线，稍后再试试～';
@@ -2595,17 +2605,19 @@
 
         if (intent === 'RECOMMEND') {
             const tagNotes = buildEmphasizeNotes(emphasizeTags);
+            const notes = buildUserNotes(msg, tagNotes);
             const ignoreFridge = containsAny(msg, ['别管', '不用管', '不管', '忽略', '别用', '不要用', '别考虑', '不用考虑', '别参考', '不要参考']);
             const fridge = ignoreFridge ? [] : (await fridgeList()).data;
             try {
                 let rr;
                 if (fridge.length) {
-                    rr = (await coachFridge({ profile: profileCache, ingredients: fridge, notes: tagNotes })).data;
+                    rr = (await coachFridge({ profile: profileCache, ingredients: fridge, notes: notes })).data;
                 } else {
-                    rr = (await recommendMeals(profileCache, tagNotes)).data;
+                    rr = (await recommendMeals(profileCache, notes)).data;
                 }
                 resp.data = rr;
                 resp.reply = rr.summary != null ? '🥗 今日推荐\n\n' + rr.summary : '🥗 已生成个性化推荐！';
+                try { await saveHistory(profileCache, rr, rr.aiProvider); } catch (e) {}
                 return ok(resp);
             } catch (e) {
                 resp.reply = (e && e.message) ? e.message : '推荐引擎暂时离线，稍后再试试～';

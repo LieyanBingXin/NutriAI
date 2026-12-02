@@ -1060,6 +1060,7 @@ async function generateFridge() {
             return;
         }
         box.innerHTML = renderFridgeResult(data.data);
+        try { await LocalApi.saveHistory(coachProfile(), data.data, data.data.aiProvider); } catch (e) {}
     } catch (e) {
         box.innerHTML = `<p class="muted">${escHtml((e && e.message) || 'AI 暂时没能回应，请稍后再试。')}</p>`;
     }
@@ -1216,7 +1217,7 @@ async function recommend(payload) {
     try {
         const data = await LocalApi.recommendMeals(payload, null);
         showLoading(false);
-        if (data.code === 200) renderResult(data.data);
+        if (data.code === 200) { renderResult(data.data); try { await LocalApi.saveHistory(payload, data.data, data.data.aiProvider); } catch (e) {} }
         else showToast(data.message || '生成失败', 'error');
     } catch (e) { showLoading(false); showToast((e && e.message) || '生成失败', 'error'); }
 }
@@ -1242,6 +1243,7 @@ async function loadStructuredResult() {
         const data = await LocalApi.recommendMeals(currentRecPayload, null);
         if (data.code === 200) {
             renderResult(data.data);
+            try { await LocalApi.saveHistory(currentRecPayload, data.data, data.data.aiProvider); } catch (e) {}
             document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
         } else {
             showToast(data.message || '获取结构化结果失败', 'error');

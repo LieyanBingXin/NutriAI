@@ -1840,9 +1840,8 @@ async function loadWeeklyReport(force) {
     if (btn) { btn.disabled = true; btn.textContent = '⏳ 生成中…'; }
     content.innerHTML = '<div class="report-placeholder">正在汇总你本周的饮食、体重与饮水数据…</div>';
     try {
-        const res = await apiFetch(`${API}/report/weekly${force ? '?force=true' : ''}`);
-        const data = await readJson(res);
-        if (data.code !== 200) throw new Error(data.message || '生成失败');
+        const data = await LocalApi.weeklyReport(!!force);
+        if (!data || data.code !== 200) throw new Error((data && data.message) || '生成失败');
         renderWeeklyReport(data.data);
     } catch (e) {
         content.innerHTML = '<div class="report-placeholder err-text">' + escHtml(e.message || '生成失败') + '</div>';

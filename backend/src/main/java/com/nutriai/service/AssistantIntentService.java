@@ -691,9 +691,9 @@ public class AssistantIntentService {
 
         // ========== 10.5 换一批 / 重新推荐（忽略冰箱，强制走通用推荐引擎） ==========
         if ("RE_RECOMMEND".equals(intent)) {
-            String tagNotes = buildEmphasizeNotes(emphasizeTags);
+            String notes = buildRecommendNotes(msg, buildEmphasizeNotes(emphasizeTags));
             try {
-                RecommendationResponse rr = nutritionService.getRecommendations(profileCache, userId, true, tagNotes);
+                RecommendationResponse rr = nutritionService.getRecommendations(profileCache, userId, true, notes);
                 resp.setData(rr);
                 String prefix = containsAny(msg, "别管", "不用管", "不管", "忽略", "别用", "不要用")
                         ? "🥗 好的，这次不参考冰箱存货，重新给你推荐 👇\n\n"
@@ -709,7 +709,7 @@ public class AssistantIntentService {
 
         // ========== 11. 推荐 ==========
         if ("RECOMMEND".equals(intent)) {
-            String tagNotes = buildEmphasizeNotes(emphasizeTags);
+            String notes = buildRecommendNotes(msg, buildEmphasizeNotes(emphasizeTags));
             boolean ignoreFridge = containsAny(msg, "别管", "不用管", "不管", "忽略", "别用", "不要用",
                     "别考虑", "不用考虑", "别参考", "不要参考");
             List<String> fridge = ignoreFridge ? List.of() : fridgeService.list(userId);
@@ -719,10 +719,10 @@ public class AssistantIntentService {
                     FridgeRequest fr = new FridgeRequest();
                     fr.setProfile(profileCache);
                     fr.setIngredients(fridge);
-                    fr.setNotes(tagNotes);
+                    fr.setNotes(notes);
                     rr = aiCoachService.getFridgeRecommendation(userId, fr);
                 } else {
-                    rr = nutritionService.getRecommendations(profileCache, userId, true, tagNotes);
+                    rr = nutritionService.getRecommendations(profileCache, userId, true, notes);
                 }
                 resp.setData(rr);
                 resp.setReply(rr.getSummary() != null ? "🥗 今日推荐\n\n" + rr.getSummary() : "🥗 已生成个性化推荐！");
@@ -1341,6 +1341,14 @@ public class AssistantIntentService {
     private boolean containsAny(String msg, String... words) {
         for (String w : words) if (msg.contains(w)) return true;
         return false;
+    }
+
+    private String buildRecommendNotes(String msg, String tagNotes) {
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (tagNotes != null && !tagNotes.isBlank()) parts.add(tagNotes);
+        String m = msg == null ? "" : msg.trim();
+        if (!m.isEmpty()) parts.add("用户本轮原话：" + m);
+        return parts.isEmpty() ? null : String.join("；", parts);
     }
 
     private String buildEmphasizeNotes(java.util.List<java.util.Map<String, String>> tags) {

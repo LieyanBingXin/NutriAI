@@ -1,5 +1,5 @@
 /* NutriAI PWA service worker — app shell cache + offline fallback */
-const VERSION = 'nutriai-v20261125-3';
+const VERSION = 'nutriai-v20261203-1';
 const SHELL = [
   '/',
   '/index.html',

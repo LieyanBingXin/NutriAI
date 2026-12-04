@@ -170,7 +170,7 @@
             </div>
             <div class="pt-right">
                 <span class="pt-date" id="pageDate"></span>
-                <button class="pt-icon" onclick="switchMainTab('settings')" title="AI 接口设置" aria-label="AI 接口设置">⚙</button>
+                <button class="pt-icon" data-ico="settings" onclick="switchMainTab('settings')" title="AI 接口设置" aria-label="AI 接口设置"></button>
                 <button class="pt-icon" id="themeToggle" onclick="toggleDarkMode()" title="切换深浅色" aria-label="切换深浅色">◐</button>
             </div>
         </header>
@@ -225,19 +225,19 @@
                 <div class="rail-backdrop" id="railBackdrop" onclick="closeStickerSheet()" aria-hidden="true"></div>
                 <div class="sticker-rail" id="stickerRail">
                     <div class="rail-title">我的便利贴</div>
-                    <div class="rail-hint">📌 点击标签挂到输入框 · 拖到对话区直接发送</div>
+                    <div class="rail-hint">点一下挂到输入框，拖到对话区直接发送</div>
                     <div class="rail-add-row">
                         <input type="text" class="custom-input" id="customInput" placeholder="＋ 写一个便利贴…" maxlength="80" onkeydown="if(!event.isComposing&&event.key==='Enter')submitCustomSticker()">
-                        <button class="btn-add-ok" onclick="submitCustomSticker()">✓</button>
+                        <button class="btn-add-ok" data-ico="check" onclick="submitCustomSticker()"></button>
                     </div>
                     <div class="rail-chips" id="railChips"></div>
                     <div class="rail-empty" id="railEmpty" style="display:none;">
-                        <div class="rail-empty-emoji">🗂️</div>
+                        <div class="rail-empty-emoji" data-ico="book"></div>
                         <div class="rail-empty-text">还是空的 — 去「我的看板」<br>拖几个标签过来吧</div>
                     </div>
                     <div class="rail-actions">
-                        <button class="btn-rail-action" onclick="addAllPicksToSession()">📎 全部挂到对话</button>
-                        <button class="btn-clear-rail" onclick="clearRail()">🗑️ 清空</button>
+                        <button class="btn-rail-action" data-ico="tag" onclick="addAllPicksToSession()">全部挂到对话</button>
+                        <button class="btn-clear-rail" data-ico="trash" onclick="clearRail()">清空</button>
                     </div>
                 </div>
 
@@ -254,16 +254,16 @@
                             </div>
                         </div>
                         <div class="chat-quick-actions">
-                            <button class="chat-clear-btn rail-sheet-toggle" onclick="toggleStickerSheet()" title="便利贴">📌 便利贴</button>
-                            <button class="chat-clear-btn" onclick="exportChatHistory()" title="导出聊天记录">📥 导出</button>
-                            <button class="chat-clear-btn" onclick="clearChatHistory()" title="清空聊天历史">🗑️ 清空</button>
-                            <button class="chat-clear-btn" onclick="toggleDarkMode()" title="切换暗色模式">🌓 暗色</button>
+                            <button class="chat-clear-btn rail-sheet-toggle" data-ico="bookmark" onclick="toggleStickerSheet()" title="便利贴">便利贴</button>
+                            <button class="chat-clear-btn" data-ico="download" onclick="exportChatHistory()" title="导出聊天记录">导出</button>
+                            <button class="chat-clear-btn" data-ico="trash" onclick="clearChatHistory()" title="清空聊天历史">清空</button>
+                            <button class="chat-clear-btn" data-ico="moon" onclick="toggleDarkMode()" title="切换暗色模式">暗色</button>
                         </div>
                     </div>
 
                     <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="对话消息">
                         <div class="chat-bubble ai">
-                            <div class="bubble-head">🤖 NutriAI</div>
+                            <div class="bubble-head" data-ico="bot">NutriAI</div>
                             <div class="bubble-body">
                                 在呢 👋 今天想干嘛？直接说人话就行——比如：<br><br>
                                 •「体重 68.2 kg」<br>
@@ -277,19 +277,19 @@
                     </div>
 
                     <div class="quick-tags-panel" id="chatQuickActions">
-                        <div class="qa-group-label">⚡ 基础功能 · 点一下挂到对话 · 拖进对话栏直接发送</div>
+                        <div class="qa-group-label">快捷操作</div>
                         <div class="qa-chips">
-                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="帮我规划一周食谱" onclick="mountQuickTag(this)">🗓️ 一周食谱</button>
-                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="今天缺口怎么样" onclick="mountQuickTag(this)">📊 查看缺口</button>
-                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="冰箱里有什么能做的" onclick="mountQuickTag(this)">🧊 冰箱做菜</button>
-                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="推荐晚餐" onclick="mountQuickTag(this)">🍽️ 推荐晚餐</button>
-                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="帮我记一下今天的饮食" onclick="mountQuickTag(this)">📝 记饮食</button>
-                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="体重 68.2 kg" onclick="mountQuickTag(this)">⚖️ 记体重</button>
+                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="帮我规划一周食谱" onclick="mountQuickTag(this)" data-ico="calendar">一周食谱</button>
+                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="今天缺口怎么样" onclick="mountQuickTag(this)" data-ico="chart">查看缺口</button>
+                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="冰箱里有什么能做的" onclick="mountQuickTag(this)" data-ico="snow">冰箱做菜</button>
+                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="推荐晚餐" onclick="mountQuickTag(this)" data-ico="utensils">推荐晚餐</button>
+                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="帮我记一下今天的饮食" onclick="mountQuickTag(this)" data-ico="edit">记饮食</button>
+                            <button class="qa-chip" draggable="true" ondragstart="onQuickTagDragStart(event)" data-kind="custom" data-key="体重 68.2 kg" onclick="mountQuickTag(this)" data-ico="scale">记体重</button>
                         </div>
                     </div>
 
                     <div class="chat-session-tags" id="sessionTagsBar">
-                        <div class="st-label">📎 对话挂件</div>
+                        <div class="st-label" data-ico="tag">对话挂件</div>
                         <div class="st-chips" id="sessionTagsChips"></div>
                         <button class="st-clear" onclick="clearSessionTags()" style="display:none;">清空</button>
                     </div>
@@ -297,13 +297,13 @@
                     <div class="voice-recording" id="voiceRecording" style="display:none;">
                         <span class="vr-pulse"></span>
                         <span class="vr-text">正在聆听...</span>
-                        <button class="vr-stop" onclick="stopVoiceRecording()">✕ 停止</button>
+                        <button class="vr-stop" data-ico="x" onclick="stopVoiceRecording()">停止</button>
                     </div>
 
                     <div class="chat-input-wrap" id="chatInputWrap">
                         <textarea id="chatInput" rows="2" placeholder="说点什么…例如：体重 68.2kg，早餐鸡蛋+牛奶" onkeydown="onChatKey(event)"></textarea>
                         <div class="chat-input-actions">
-                            <button class="btn-mic-chat" id="btnMic" onclick="chatVoice()">🎤</button>
+                            <button class="btn-mic-chat" data-ico="mic" id="btnMic" onclick="chatVoice()"></button>
                             <button class="btn-primary" onclick="sendChat()">发送</button>
                         </div>
                     </div>
@@ -315,51 +315,51 @@
         <section class="app-view" data-view="board">
             <div class="board-wrap">
                 <div class="sticker-rail rail-board" id="stickerRailBoard">
-                    <div class="rail-title">📌 我的便利贴</div>
+                    <div class="rail-title" data-ico="bookmark">我的便利贴</div>
                     <div class="rail-hint">从右侧看板拖标签进来 · 点击发给 AI</div>
                     <div class="rail-add-row">
                         <input type="text" class="custom-input" id="customInputBoard" placeholder="＋ 写一个便利贴…" maxlength="80" onkeydown="if(!event.isComposing&&event.key==='Enter')submitCustomStickerBoard()">
-                        <button class="btn-add-ok" onclick="submitCustomStickerBoard()">✓</button>
+                        <button class="btn-add-ok" data-ico="check" onclick="submitCustomStickerBoard()"></button>
                     </div>
                     <div class="rail-chips" id="railChipsBoard"></div>
                     <div class="rail-empty" id="railEmptyBoard" style="display:none;">
-                        <div class="rail-empty-emoji">🗂️</div>
+                        <div class="rail-empty-emoji" data-ico="book"></div>
                         <div class="rail-empty-text">还是空的 — 从右侧看板<br>拖几个标签过来吧</div>
                     </div>
                     <div class="rail-actions">
-                        <button class="btn-rail-action" onclick="addAllPicksToSession()">📎 全部挂到对话</button>
-                        <button class="btn-clear-rail" onclick="clearRail()">🗑️ 清空</button>
+                        <button class="btn-rail-action" data-ico="tag" onclick="addAllPicksToSession()">全部挂到对话</button>
+                        <button class="btn-clear-rail" data-ico="trash" onclick="clearRail()">清空</button>
                     </div>
                 </div>
                 <div class="board-grid">
                 <div class="sticker-board profile-summary board-full" data-board="profileSummary">
                     <div class="board-title">
-                        <span class="board-ico">🧬</span> 基础信息
-                        <button class="board-edit-btn" onclick="switchMainTab('profile')">✏️ 编辑</button>
+                        <span class="board-ico" data-ico="user"></span> 基础信息
+                        <button class="board-edit-btn" data-ico="edit" onclick="switchMainTab('profile')">编辑</button>
                     </div>
                     <div class="board-subtitle">性别、年龄、身高体重、目标、口味、营养目标、地区</div>
                     <div class="board-items" id="boardProfileSummary"></div>
                 </div>
                 <div class="sticker-board health board-full" data-board="health">
                     <div class="board-title">
-                        <span class="board-ico">🩺</span> 身体状态
+                        <span class="board-ico" data-ico="health"></span> 身体状态
                         <button class="btn-plus-sticker" onclick="addStickerInline('health')">+</button>
                     </div>
                     <div class="board-subtitle">疾病 · 身体状况，AI 会据此调整建议</div>
                     <div class="board-items" id="boardHealth"></div>
                 </div>
                 <div class="board-bulk-row board-full">
-                    <input type="text" class="custom-input" id="bulkAddInput" placeholder="📋 批量添加：用逗号分隔，如「鸡胸肉, 西兰花, 牛肉」" onkeydown="if(event.key==='Enter')bulkAddStickers()">
-                    <select id="bulkAddKind" class="custom-input" style="width:auto;min-width:110px;">
-                        <option value="likes">💚 喜欢</option>
-                        <option value="dislikes">🚫 厌恶</option>
-                        <option value="fridge">🧊 冰箱</option>
+                    <input type="text" class="custom-input" id="bulkAddInput" placeholder="批量添加：用逗号分隔，如「鸡胸肉, 西兰花, 牛肉」" onkeydown="if(event.key==='Enter')bulkAddStickers()">
+                    <select id="bulkAddKind" aria-label="批量添加的分类" class="custom-input" style="width:auto;min-width:110px;">
+                        <option value="likes">喜欢</option>
+                        <option value="dislikes">厌恶</option>
+                        <option value="fridge">冰箱</option>
                     </select>
                     <button class="btn-add-ok" onclick="bulkAddStickers()">批量加</button>
                 </div>
                 <div class="sticker-board" data-board="likes">
                     <div class="board-title">
-                        <span class="board-ico">💚</span> 喜欢吃（推荐优先）
+                        <span class="board-ico" data-ico="heart"></span> 喜欢吃（推荐优先）
                         <span class="board-count" id="countLikes"></span>
                         <button class="btn-plus-sticker" onclick="addStickerInline('likes')">+</button>
                     </div>
@@ -367,7 +367,7 @@
                 </div>
                 <div class="sticker-board dislike" data-board="dislikes">
                     <div class="board-title">
-                        <span class="board-ico">🚫</span> 不喜欢 / 过敏 / 忌口
+                        <span class="board-ico" data-ico="ban"></span> 不喜欢 / 过敏 / 忌口
                         <span class="board-count" id="countDislikes"></span>
                         <button class="btn-plus-sticker" onclick="addStickerInline('dislikes')">+</button>
                     </div>
@@ -375,7 +375,7 @@
                 </div>
                 <div class="sticker-board fridge" data-board="fridge">
                     <div class="board-title">
-                        <span class="board-ico">🧊</span> 冰箱里有
+                        <span class="board-ico" data-ico="snow"></span> 冰箱里有
                         <span class="board-count" id="countFridge"></span>
                         <button class="btn-plus-sticker" onclick="addStickerInline('fridge')">+</button>
                         <button class="btn-clear-mini" onclick="clearAllFridge()">清空</button>
@@ -384,7 +384,7 @@
                 </div>
                 <div class="sticker-board persona" data-board="persona">
                     <div class="board-title">
-                        <span class="board-ico">🎭</span> AI 角色设定
+                        <span class="board-ico" data-ico="mask"></span> AI 角色设定
                         <span class="board-count" id="countPersona"></span>
                         <button class="btn-plus-sticker" onclick="addStickerInline('persona')">+</button>
                         <button class="btn-clear-mini" onclick="clearAllPersona()">清空</button>
@@ -393,7 +393,7 @@
                 </div>
                 <div class="sticker-board ai-recommend board-full" data-board="gap">
                     <div class="board-title">
-                        <span class="board-ico">🤖</span> AI 营养提醒
+                        <span class="board-ico" data-ico="bot"></span> AI 营养提醒
                         <span class="board-subtitle">基于你的饮食记录，AI 自动分析</span>
                     </div>
                     <div class="board-items" id="boardGap"></div>
@@ -431,6 +431,8 @@
             </div>
 
             <form id="profileForm">
+              <div class="form-card">
+                <div class="form-card-head">基础信息</div>
                 <div class="form-grid">
                     <div class="form-group">
                         <label>性别</label>
@@ -452,7 +454,7 @@
                         <label>体重 (kg)</label>
                         <input type="number" name="weightKg" step="0.1" min="2" max="300" value="65" required>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group span-2">
                         <label>所在地区</label>
                         <select name="region" id="regionSelect">
                             <option value="">未指定</option>
@@ -489,21 +491,24 @@
                             <option value="IMPROVE_HEALTH">改善健康</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label>口味偏好（可多选）</label>
-                        <div class="check-group" id="tastePrefGroup">
-                            <label class="check-chip"><input type="checkbox" name="tastePreference" value="LIGHT">清淡</label>
-                            <label class="check-chip"><input type="checkbox" name="tastePreference" value="SALTY">咸鲜</label>
-                            <label class="check-chip"><input type="checkbox" name="tastePreference" value="SPICY">辛辣</label>
-                            <label class="check-chip"><input type="checkbox" name="tastePreference" value="SWEET">甜食</label>
-                            <label class="check-chip"><input type="checkbox" name="tastePreference" value="SOUR">酸味</label>
-                            <label class="check-chip"><input type="checkbox" name="tastePreference" value="UMAMI">鲜香</label>
-                            <label class="check-chip"><input type="checkbox" name="tastePreference" value="MIXED">混合</label>
-                        </div>
                     </div>
-                </div>
+              </div>
 
-                <div class="form-section-title">🥗 每日营养目标 <button type="button" class="btn-sm btn-outline" id="calcGoalsBtn" onclick="loadRecommendedGoals()">计算推荐目标</button></div>
+              <div class="form-card">
+                <div class="form-card-head">口味偏好 <span class="form-card-hint">可多选</span></div>
+                <div class="check-group" id="tastePrefGroup">
+                    <label class="check-chip"><input type="checkbox" name="tastePreference" value="LIGHT">清淡</label>
+                    <label class="check-chip"><input type="checkbox" name="tastePreference" value="SALTY">咸鲜</label>
+                    <label class="check-chip"><input type="checkbox" name="tastePreference" value="SPICY">辛辣</label>
+                    <label class="check-chip"><input type="checkbox" name="tastePreference" value="SWEET">甜食</label>
+                    <label class="check-chip"><input type="checkbox" name="tastePreference" value="SOUR">酸味</label>
+                    <label class="check-chip"><input type="checkbox" name="tastePreference" value="UMAMI">鲜香</label>
+                    <label class="check-chip"><input type="checkbox" name="tastePreference" value="MIXED">混合</label>
+                </div>
+              </div>
+
+              <div class="form-card">
+                <div class="form-section-title">每日营养目标 <button type="button" class="btn-sm btn-outline" id="calcGoalsBtn" onclick="loadRecommendedGoals()">计算推荐目标</button></div>
                 <div id="goalCalcStatus" style="font-size:0.8rem;color:var(--accent);margin-bottom:8px;display:none;"></div>
                 <div class="form-row">
                     <div class="form-group">
@@ -523,15 +528,21 @@
                         <input type="number" id="fatGoal" step="0.1" min="10" max="200" placeholder="自动计算">
                     </div>
                 </div>
+              </div>
 
-                <div class="form-group full-width">
-                    <label>食物喜好 (逗号分隔)</label>
-                    <input type="text" id="foodPrefs" placeholder="例如: 鸡肉, 米饭, 西兰花">
+              <div class="form-card">
+                <div class="form-card-head">饮食偏好与忌口</div>
+                <div class="form-row">
+                    <div class="form-group span-2">
+                        <label>食物喜好（逗号分隔）</label>
+                        <input type="text" id="foodPrefs" placeholder="例如: 鸡肉, 米饭, 西兰花">
+                    </div>
+                    <div class="form-group span-2">
+                        <label>食物忌讳 / 过敏（逗号分隔）</label>
+                        <input type="text" id="foodAllergies" placeholder="例如: 花生, 海鲜">
+                    </div>
                 </div>
-                <div class="form-group full-width">
-                    <label>食物忌讳 / 过敏 (逗号分隔)</label>
-                    <input type="text" id="foodAllergies" placeholder="例如: 花生, 海鲜">
-                </div>
+              </div>
 
                 <div class="form-actions">
                     <button type="submit" class="btn-primary" id="submitBtn">生成我的健康方案</button>
@@ -593,11 +604,11 @@
                     </span>
                     <div>
                         <div class="section-kicker">Weight</div>
-                        <h2>体重追踪</h2>
+                        <h2>体重趋势</h2>
                     </div>
                 </div>
                 <button class="btn-secondary btn-sm" onclick="showWeightForm()">添加记录</button>
-                <button class="btn-secondary btn-sm" onclick="downloadWeightCsv()">📥 CSV导出</button>
+                <button class="btn-secondary btn-sm" data-ico="download" onclick="downloadWeightCsv()">CSV导出</button>
             </div>
 
             <div class="weight-stats" id="weightStats"></div>
@@ -640,11 +651,11 @@
                     </span>
                     <div>
                         <div class="section-kicker">Hydration</div>
-                        <h2>饮水记录</h2>
+                        <h2>饮水趋势</h2>
                     </div>
                 </div>
                 <button class="btn-secondary btn-sm" onclick="showWaterForm()">记录喝水</button>
-                <button class="btn-secondary btn-sm" onclick="downloadWaterCsv()">📥 CSV导出</button>
+                <button class="btn-secondary btn-sm" data-ico="download" onclick="downloadWaterCsv()">CSV导出</button>
             </div>
 
             <div class="weight-stats" id="waterStats"></div>
@@ -691,7 +702,7 @@
                         <h2>AI 健康周报</h2>
                     </div>
                 </div>
-                <button class="btn-primary btn-sm" id="reportRegenerateBtn" onclick="loadWeeklyReport(true)">🔄 生成本周报告</button>
+                <button class="btn-primary btn-sm" id="reportRegenerateBtn" data-ico="refresh" onclick="loadWeeklyReport(true)">生成本周报告</button>
             </div>
             <div class="report-meta" id="reportMeta" style="display:none;"></div>
             <div class="report-content" id="reportContent">
@@ -759,13 +770,13 @@
                     </span>
                     <div>
                         <div class="section-kicker">Diary</div>
-                        <h2>食物日记</h2>
+                        <h2>当日记录</h2>
                     </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                     <input type="date" id="fdFilterDate" onchange="changeDiaryDate()">
                     <button class="btn-secondary btn-sm" onclick="showFoodDiaryForm()">添加食物</button>
-                    <button class="btn-secondary btn-sm" onclick="downloadDiaryCsv()">📥 CSV导出</button>
+                    <button class="btn-secondary btn-sm" data-ico="download" onclick="downloadDiaryCsv()">CSV导出</button>
                 </div>
             </div>
 
@@ -773,7 +784,7 @@
 
             <div class="weekly-report-section" id="weeklyReportSection" style="display:none;">
                 <div class="weekly-report-head">
-                    <span class="weekly-icon">📊</span>
+                    <span class="weekly-icon" data-ico="chart"></span>
                     <h3>本周饮食报告</h3>
                     <span class="weekly-date-range" id="weeklyDateRange"></span>
                 </div>
@@ -781,23 +792,23 @@
                 <div class="chart-row">
                     <div class="chart-container weekly-chart" id="calorieChartContainer">
                         <h4 class="chart-title">每日热量摄入</h4>
-                        <canvas id="weeklyCalorieChart"></canvas>
+                        <div class="chart-body"><canvas id="weeklyCalorieChart"></canvas></div>
                     </div>
                     <div class="chart-container weekly-chart" id="nutrientChartContainer">
                         <h4 class="chart-title">营养素趋势</h4>
-                        <canvas id="weeklyNutrientChart"></canvas>
+                        <div class="chart-body"><canvas id="weeklyNutrientChart"></canvas></div>
                     </div>
                 </div>
             </div>
 
             <div class="card weekly-compare-card" id="weeklyCompareCard" style="display:none;">
-                <div class="coach-card-head">📅 本周 vs 上周 摄入对比</div>
+                <div class="coach-card-head" data-ico="calendar">本周 vs 上周 摄入对比</div>
                 <div id="weeklyCompare"></div>
             </div>
 
             <div class="weekly-report-section" id="monthlyReportSection" style="display:none;">
                 <div class="weekly-report-head">
-                    <span class="weekly-icon">📆</span>
+                    <span class="weekly-icon" data-ico="calendar"></span>
                     <h3>本月饮食报告</h3>
                     <span class="weekly-date-range" id="monthlyDateRange"></span>
                 </div>
@@ -805,7 +816,7 @@
                 <div class="chart-row">
                     <div class="chart-container weekly-chart" id="monthlyCalorieChartContainer">
                         <h4 class="chart-title">近 30 天热量趋势</h4>
-                        <canvas id="monthlyCalorieChart"></canvas>
+                        <div class="chart-body"><canvas id="monthlyCalorieChart"></canvas></div>
                     </div>
                 </div>
             </div>
@@ -814,8 +825,8 @@
                 <h4 id="foodDiaryFormTitle">添加食物</h4>
                 <input type="hidden" id="fdEditId">
                 <div class="ai-recognize-row">
-                    <input type="text" id="fdAiInput" placeholder="🤖 AI 识别：描述你吃了什么，如「一碗米饭200g + 番茄炒蛋150g」">
-                    <button type="button" class="btn-mic" onclick="speakToDiary()" title="语音记餐：说出你吃了什么">🎤</button>
+                    <input type="text" id="fdAiInput" placeholder="AI 识别：描述你吃了什么，如「一碗米饭200g + 番茄炒蛋150g」">
+                    <button type="button" class="btn-mic" data-ico="mic" onclick="speakToDiary()" title="语音记餐：说出你吃了什么"></button>
                     <button type="button" class="btn-ai-recognize" onclick="recognizeFood()">AI 识别</button>
                 </div>
                 <div class="form-row-inline">
@@ -882,7 +893,7 @@
                     </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <input type="text" id="historySearch" placeholder="🔍 搜索..." oninput="filterHistory()" style="width:150px;padding:9px 12px;border:1px solid var(--input-border);border-radius:9px;background:var(--input-bg);font-size:.85rem;outline:none;font-family:inherit;">
+                    <input type="text" id="historySearch" aria-label="搜索推荐历史" placeholder="搜索..." oninput="filterHistory()" style="width:150px;padding:9px 12px;border:1px solid var(--input-border);border-radius:9px;background:var(--input-bg);font-size:.85rem;outline:none;font-family:inherit;">
                     <div class="history-pagination" id="historyPagination"></div>
                 </div>
             </div>
@@ -894,20 +905,20 @@
         <section class="app-view" data-view="favorites">
         <div class="rail-page-wrap">
             <div class="sticker-rail" id="stickerRailFavorites">
-                <div class="rail-title">📌 我的便利贴</div>
+                <div class="rail-title" data-ico="bookmark">我的便利贴</div>
                 <div class="rail-hint">从其他页面拖标签进来 · 拖到对话区发送</div>
                 <div class="rail-add-row">
                     <input type="text" class="custom-input" id="customInputFavorites" placeholder="＋ 写一个便利贴…" maxlength="80" onkeydown="if(!event.isComposing&&event.key==='Enter')addCustomSticker('customInputFavorites')">
-                    <button class="btn-add-ok" onclick="addCustomSticker('customInputFavorites')">✓</button>
+                    <button class="btn-add-ok" data-ico="check" onclick="addCustomSticker('customInputFavorites')"></button>
                 </div>
                 <div class="rail-chips" id="railChipsFavorites"></div>
                 <div class="rail-empty" id="railEmptyFavorites" style="display:none;">
-                    <div class="rail-empty-emoji">🗂️</div>
+                    <div class="rail-empty-emoji" data-ico="book"></div>
                     <div class="rail-empty-text">还是空的 — 去「我的看板」<br>拖几个标签过来吧</div>
                 </div>
                 <div class="rail-actions">
-                    <button class="btn-rail-action" onclick="addAllPicksToSession()">📎 全部挂到对话</button>
-                    <button class="btn-clear-rail" onclick="clearRail()">🗑️ 清空</button>
+                    <button class="btn-rail-action" data-ico="tag" onclick="addAllPicksToSession()">全部挂到对话</button>
+                    <button class="btn-clear-rail" data-ico="trash" onclick="clearRail()">清空</button>
                 </div>
             </div>
             <div class="rail-page-main">
@@ -920,7 +931,7 @@
                         </span>
                         <div>
                             <div class="section-kicker">Favorites</div>
-                            <h2>收藏食谱</h2>
+                            <h2>已收藏</h2>
                         </div>
                     </div>
                     <button class="btn-secondary btn-sm" onclick="loadFavorites(0)">刷新</button>
@@ -936,20 +947,20 @@
         <section class="app-view" data-view="recipebook">
         <div class="rail-page-wrap">
             <div class="sticker-rail" id="stickerRailRecipebook">
-                <div class="rail-title">📌 我的便利贴</div>
+                <div class="rail-title" data-ico="bookmark">我的便利贴</div>
                 <div class="rail-hint">从其他页面拖标签进来 · 拖到对话区发送</div>
                 <div class="rail-add-row">
                     <input type="text" class="custom-input" id="customInputRecipebook" placeholder="＋ 写一个便利贴…" maxlength="80" onkeydown="if(!event.isComposing&&event.key==='Enter')addCustomSticker('customInputRecipebook')">
-                    <button class="btn-add-ok" onclick="addCustomSticker('customInputRecipebook')">✓</button>
+                    <button class="btn-add-ok" data-ico="check" onclick="addCustomSticker('customInputRecipebook')"></button>
                 </div>
                 <div class="rail-chips" id="railChipsRecipebook"></div>
                 <div class="rail-empty" id="railEmptyRecipebook" style="display:none;">
-                    <div class="rail-empty-emoji">🗂️</div>
+                    <div class="rail-empty-emoji" data-ico="book"></div>
                     <div class="rail-empty-text">还是空的 — 去「我的看板」<br>拖几个标签过来吧</div>
                 </div>
                 <div class="rail-actions">
-                    <button class="btn-rail-action" onclick="addAllPicksToSession()">📎 全部挂到对话</button>
-                    <button class="btn-clear-rail" onclick="clearRail()">🗑️ 清空</button>
+                    <button class="btn-rail-action" data-ico="tag" onclick="addAllPicksToSession()">全部挂到对话</button>
+                    <button class="btn-clear-rail" data-ico="trash" onclick="clearRail()">清空</button>
                 </div>
             </div>
             <div class="rail-page-main">
@@ -961,11 +972,11 @@
                         </span>
                         <div>
                             <div class="section-kicker">My Recipe Book</div>
-                            <h2>我的食谱本</h2>
+                            <h2>全部食谱</h2>
                         </div>
                     </div>
                     <div class="recipebook-toolbar">
-                        <select id="recipebookMealFilter" onchange="loadRecipeBook(0)" class="custom-select">
+                        <select id="recipebookMealFilter" aria-label="按餐别筛选食谱" onchange="loadRecipeBook(0)" class="custom-select">
                             <option value="">全部餐别</option>
                             <option value="breakfast">早餐</option>
                             <option value="lunch">午餐</option>
@@ -1175,17 +1186,17 @@
                 <b>更多功能</b>
             </div>
             <div class="more-grid">
-                <button class="more-item" data-target="profile" onclick="moreGo('profile')"><span>🧬</span>画像 &amp; 推荐</button>
-                <button class="more-item" data-target="history" onclick="moreGo('history')"><span>🕘</span>推荐历史</button>
-                <button class="more-item" data-target="favorites" onclick="moreGo('favorites')"><span>⭐</span>收藏食谱</button>
-                <button class="more-item" data-target="recipebook" onclick="moreGo('recipebook')"><span>📖</span>我的食谱本</button>
-                <button class="more-item" data-target="report" onclick="moreGo('report')"><span>📋</span>健康周报</button>
-                <button class="more-item" data-target="settings" onclick="moreGo('settings')"><span>⚙️</span>设置与 AI Key</button>
+                <button class="more-item" data-target="profile" onclick="moreGo('profile')"><span data-ico="user"></span>画像 &amp; 推荐</button>
+                <button class="more-item" data-target="history" onclick="moreGo('history')"><span data-ico="clock"></span>推荐历史</button>
+                <button class="more-item" data-target="favorites" onclick="moreGo('favorites')"><span data-ico="star"></span>收藏食谱</button>
+                <button class="more-item" data-target="recipebook" onclick="moreGo('recipebook')"><span data-ico="book"></span>我的食谱本</button>
+                <button class="more-item" data-target="report" onclick="moreGo('report')"><span data-ico="clipboard"></span>健康周报</button>
+                <button class="more-item" data-target="settings" onclick="moreGo('settings')"><span data-ico="settings"></span>设置与 AI Key</button>
             </div>
             <div class="more-foot">
-                <button class="more-ghost" onclick="closeMoreSheet();openInstallChoices()">⬇ 安装应用</button>
+                <button class="more-ghost" data-ico="download" onclick="closeMoreSheet();openInstallChoices()">安装应用</button>
                 <button class="more-ghost" onclick="toggleDarkMode();closeMoreSheet()">◐ 切换深浅色</button>
-                <button class="more-ghost" onclick="closeMoreSheet();openAccountSwitcher()">⇄ 切换账户</button>
+                <button class="more-ghost" data-ico="swap" onclick="closeMoreSheet();openAccountSwitcher()">切换账户</button>
             </div>
         </div>
     </div>
@@ -1201,7 +1212,7 @@
             </div>
             <div class="install-choices">
                 <button class="install-choice" onclick="closeInstallSheet();installPwa()">
-                    <span class="install-choice-icon">🏠</span>
+                    <span class="install-choice-icon" data-ico="home"></span>
                     <span class="install-choice-body">
                         <b>安装到主屏幕</b>
                         <small>网页应用（PWA），桌面与手机浏览器均可</small>
@@ -1209,7 +1220,7 @@
                     <span class="install-choice-arrow">›</span>
                 </button>
                 <button class="install-choice" onclick="closeInstallSheet();downloadApk()">
-                    <span class="install-choice-icon">🤖</span>
+                    <span class="install-choice-icon" data-ico="bot"></span>
                     <span class="install-choice-body">
                         <b>下载安卓 App</b>
                         <small>原生 Android 安装包（APK）</small>

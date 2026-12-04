@@ -1,8 +1,8 @@
 # NutriAI 项目笔记
 
 > 创建日期：2026-09-11
-> 最后更新：2026-11-25（第十周：饮水记录 + AI 健康周报 + AI 助手饮水意图分流；修复 Fat JAR 打包复发与 Cloudflare Tunnel IPv6 解析冲突）
-> 当前状态：✅ Java 21 + Spring Boot 3.2 + MySQL 8；饮水记录、AI 健康周报、AI 助手饮水意图分流前后端全链路验证通过；已通过 Cloudflare Tunnel 实现公网访问（手动开关，不开机自启）
+> 最后更新：2026-12-02（第十一周：单机版多账户切换；修复账户弹窗层级与样式缓存；重新打包便携 EXE 并推送安卓 APK 构建）
+> 当前状态：✅ Java 21 + Spring Boot 3.2 + MySQL 8；单机版多账户切换、饮水记录、AI 健康周报全链路验证通过；已通过 Cloudflare Tunnel 实现公网访问（手动开关，不开机自启）
 > 第九周 PPT 草稿见 [docs/reports/NutriAI_Week9_PPT_Draft.md](docs/reports/NutriAI_Week9_PPT_Draft.md)，第十周功能展示 PPT 草稿见 [docs/reports/NutriAI_Week10_PPT_Draft.md](docs/reports/NutriAI_Week10_PPT_Draft.md)，改版明细见 [docs/UI_REDESIGN_2026.md](docs/UI_REDESIGN_2026.md)，部署见 [deploy/README.md](deploy/README.md)
 
 ---
@@ -250,6 +250,68 @@
 
 验证：
   · 后端 127.0.0.1:8080 → 200；cloudflared 不再报 [::1]:8080 拒绝
+```
+
+---
+
+## 第十一周 · 单机版多账户切换（2026-12-02）
+
+> 目标：让单机版（电脑 EXE / 安卓 APK）支持多个账户，每个账户数据独立保存、互不影响，同时不破坏老用户已有数据。
+
+### 1. 多账户核心（db.js）
+
+```
+账户列表与当前账户存 localStorage（跨数据库共享）：
+  · nutriai_accounts_v1        账户数组（id / displayName / createdAt）
+  · nutriai_current_account_v1 当前账户 id
+
+数据库隔离 —— 一个账户一个 IndexedDB 库：
+  · 默认账户沿用旧库名 nutriai，老用户升级后数据不丢
+  · 其余账户库名 nutriai_<accountId>，首次 open() 时按 SCHEMA 自动建库
+
+切换流程：
+  switchAccount(id) → 关闭旧 db 连接 → 写 currentAccountId → 下次 open() 打开新库
+  应用层切换后 location.reload() 重新加载，全部数据从当前库重新读取
+
+对外 API（window.DB）：
+  listAccounts / currentAccount / currentAccountId / ensureDefaultAccount /
+  createAccount / updateAccountName / switchAccount
+```
+
+### 2. 账户切换 UI（app.js）
+
+```
+· 用户区头像点击 → 打开账户切换弹窗（accountModal）
+· 列表项：头像首字母 + 昵称 + 「当前」徽标 / 「切换 ›」
+· 新建账户走通用 promptModal；切换前弹确认（showConfirm）
+· 修改昵称同步 updateAccountName，保证账户列表与画像一致
+```
+
+### 3. 会话数据隔离（assistant.js）
+
+```
+· 便利贴 / 会话标签 / 对话历史 等 localStorage key 按账户追加后缀
+  · 默认账户沿用旧 key，其余账户 key 追加 _<accountId>
+  · 保证切换账户后 AI 助手上下文、便利贴互不串数据
+```
+
+### 4. 弹窗层级与样式缓存修复
+
+```
+层级：
+  · 账户切换弹窗默认 z-index 与通用 promptModal 同级，新建账户弹窗被压在下面
+  · .account-modal z-index: 290，低于 promptModal/confirmModal（300）
+  · 新建账户、确认切换等弹窗始终浮在账户列表之上
+
+缓存：
+  · 静态资源版本号 v=20261125 → v=20261202，浏览器 / 打包缓存失效
+```
+
+### 5. 发布
+
+```
+· 电脑版便携 EXE 重新打包（NutriAI-Portable.exe，替换 app.asar）
+· 推送 main 分支，GitHub Actions 自动构建安卓 APK 并发布 apk-latest
 ```
 
 ---

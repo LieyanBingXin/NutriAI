@@ -46,6 +46,14 @@ function buildConversationMemory(history) {
     return mem;
 }
 
+function bubbleHeadHTML(role) {
+    if (role === 'user') {
+        const name = currentUser ? (currentUser.displayName || currentUser.username) : '我';
+        return escHtml(name);
+    }
+    return nutriIcon('bot') + ' NutriAI';
+}
+
 function restoreChatHistory() {
     const history = loadChatHistory();
     const wrap = document.getElementById('chatMessages');
@@ -53,10 +61,10 @@ function restoreChatHistory() {
     wrap.innerHTML = '';
     history.forEach(msg => {
         const cls = msg.role === 'user' ? 'me' : 'ai';
-        const headText = msg.role === 'user' ? (currentUser ? (currentUser.displayName || currentUser.username) : '我') : '🤖 NutriAI';
+        const headHTML = bubbleHeadHTML(msg.role);
         const el = document.createElement('div');
         el.className = 'chat-bubble ' + cls;
-        el.innerHTML = '<div class="bubble-head">' + escHtml(headText) + '</div><div class="bubble-body"></div>';
+        el.innerHTML = '<div class="bubble-head">' + headHTML + '</div><div class="bubble-body"></div>';
         const body = el.querySelector('.bubble-body');
         if (msg.role === 'user') {
             body.textContent = msg.text != null ? msg.text : '';
@@ -72,7 +80,7 @@ function clearChatHistory() {
     conversationMemory = [];
     const wrap = document.getElementById('chatMessages');
     if (wrap) {
-        wrap.innerHTML = '<div class="chat-bubble ai"><div class="bubble-head">🤖 NutriAI</div><div class="bubble-body">在呢 👋 今天想干嘛？直接说人话就行～</div></div>';
+        wrap.innerHTML = '<div class="chat-bubble ai"><div class="bubble-head">' + bubbleHeadHTML('ai') + '</div><div class="bubble-body">在呢 👋 今天想干嘛？直接说人话就行～</div></div>';
     }
     showToast('聊天历史已清空', 'info');
 }
@@ -134,7 +142,7 @@ function renderSessionTags() {
     if (sessionTags.length === 0) {
         bar.classList.remove('has-tags');
         if (clearBtn) clearBtn.style.display = 'none';
-        chips.innerHTML = '<span style="font-size:11px;color:var(--muted);font-weight:500;">📌 点「便利贴」里的标签挂到这里，作为本次对话的上下文</span>';
+        chips.innerHTML = '<span style="font-size:11px;color:var(--faint);font-weight:500;">对话上下文 · 从便利贴拖标签进来</span>';
         return;
     }
     bar.classList.add('has-tags');
@@ -143,7 +151,7 @@ function renderSessionTags() {
         const emoji = stickerEmoji(t.kind);
         const label = t.kind === 'gap' ? t.key.replace(/ · \d+%$/, '') : t.key;
         return '<span class="st-chip" draggable="true" ondragstart="onSessionTagDragStart(event, ' + i + ')">' +
-            '<span class="stc-emoji">' + emoji + '</span>' +
+            '<span class="stc-emoji">' + nutriIcon(emoji, 'stc-svg') + '</span>' +
             '<span class="stc-text">' + escHtml(label) + '</span>' +
             '<button class="stc-remove" onclick="removeSessionTag(' + i + ')">×</button>' +
             '</span>';
@@ -311,11 +319,11 @@ function stickerToPayload(st) {
 }
 
 function stickerEmoji(kind) {
-    return kind === 'likes' ? '💚'
-         : kind === 'dislikes' ? '🚫'
-         : kind === 'fridge' ? '🧊'
-         : kind === 'gap' ? '🎯'
-         : '📌';
+    return kind === 'likes' ? 'heart'
+         : kind === 'dislikes' ? 'ban'
+         : kind === 'fridge' ? 'snow'
+         : kind === 'gap' ? 'target'
+         : 'bookmark';
 }
 
 function formatReplyText(text, isPartial) {
@@ -650,7 +658,7 @@ async function askAssistantStream(text, emphasizeTags) {
         if (metadata.actions && metadata.actions.length) {
             const card = document.createElement('div');
             card.className = 'chat-bubble ai action-card';
-            let html = '<div class="bubble-head">✅ 已为你执行</div><div class="bubble-body"><ul class="action-list">';
+            let html = '<div class="bubble-head">' + nutriIcon('check') + ' 已为你执行</div><div class="bubble-body"><ul class="action-list">';
             metadata.actions.forEach(a => html += '<li>' + escHtml(a) + '</li>');
             html += '</ul>';
             if (metadata.remainingSummary) html += '<div class="action-extra">' + escHtml(metadata.remainingSummary) + '</div>';
@@ -662,7 +670,7 @@ async function askAssistantStream(text, emphasizeTags) {
         if (metadata.tips && metadata.tips.length) {
             const el = document.createElement('div');
             el.className = 'chat-bubble ai tips-card';
-            el.innerHTML = '<div class="bubble-head">💡 建议</div><div class="bubble-body">' +
+            el.innerHTML = '<div class="bubble-head">' + nutriIcon('lightbulb') + ' 建议</div><div class="bubble-body">' +
                 metadata.tips.map(t => '• ' + escHtml(t)).join('<br>') + '</div>';
             if (wrap) { wrap.appendChild(el); wrap.scrollTop = wrap.scrollHeight; }
         }
@@ -678,10 +686,9 @@ function appendBubbleStream(role) {
     const wrap = document.getElementById('chatMessages');
     if (!wrap) return null;
     const cls = role === 'user' ? 'me' : 'ai';
-    const headText = role === 'user' ? (currentUser ? (currentUser.displayName || currentUser.username) : '我') : '🤖 NutriAI';
     const el = document.createElement('div');
     el.className = 'chat-bubble ' + cls + ' streaming';
-    el.innerHTML = '<div class="bubble-head">' + escHtml(headText) + '</div><div class="bubble-body"><span class="stream-cursor"></span></div>';
+    el.innerHTML = '<div class="bubble-head">' + bubbleHeadHTML(role) + '</div><div class="bubble-body"><span class="stream-cursor"></span></div>';
     wrap.appendChild(el);
     wrap.scrollTop = wrap.scrollHeight;
     return el;
@@ -708,10 +715,9 @@ function appendBubble(role, body) {
     const wrap = document.getElementById('chatMessages');
     if (!wrap) return;
     const cls = role === 'user' ? 'me' : 'ai';
-    const headText = role === 'user' ? (currentUser ? (currentUser.displayName || currentUser.username) : '我') : '🤖 NutriAI';
     const el = document.createElement('div');
     el.className = 'chat-bubble ' + cls;
-    el.innerHTML = '<div class="bubble-head">' + escHtml(headText) + '</div><div class="bubble-body"></div>';
+    el.innerHTML = '<div class="bubble-head">' + bubbleHeadHTML(role) + '</div><div class="bubble-body"></div>';
     const bodyEl = el.querySelector('.bubble-body');
     if (role === 'user') {
         // 用户输入一律按纯文本渲染，绝不能当 HTML 执行
@@ -738,7 +744,7 @@ function typingBubble(show) {
         el = document.createElement('div');
         el.id = 'typingBubble';
         el.className = 'chat-bubble ai typing';
-        el.innerHTML = '<div class="bubble-head">🤖 NutriAI</div><div class="bubble-body"><span class="typing-dots"><span></span><span></span><span></span></span></div>';
+        el.innerHTML = '<div class="bubble-head">' + bubbleHeadHTML('ai') + '</div><div class="bubble-body"><span class="typing-dots"><span></span><span></span><span></span></span></div>';
         wrap.appendChild(el);
         wrap.scrollTop = wrap.scrollHeight;
     } else {
@@ -759,7 +765,7 @@ function renderAssistantReply(r) {
         if (wrap) {
             const el = document.createElement('div');
             el.className = 'chat-bubble ai tips-card';
-            el.innerHTML = '<div class="bubble-head">💡 建议</div><div class="bubble-body">' +
+            el.innerHTML = '<div class="bubble-head">' + nutriIcon('lightbulb') + ' 建议</div><div class="bubble-body">' +
                 r.tips.map(t => '• ' + escHtml(t)).join('<br>') + '</div>';
             wrap.appendChild(el); wrap.scrollTop = wrap.scrollHeight;
         }
@@ -772,7 +778,7 @@ function renderPendingActions(actions) {
     if (!wrap || !actions || !actions.length) return;
     const card = document.createElement('div');
     card.className = 'chat-bubble ai pending-card';
-    let html = '<div class="bubble-head">📋 待确认</div><div class="bubble-body">';
+    let html = '<div class="bubble-head">' + nutriIcon('clipboard') + ' 待确认</div><div class="bubble-body">';
     actions.forEach(a => {
         html += '<div class="pending-item" data-action-id="' + escAttr(a.id) + '">' +
             '<span class="pending-label">' + escHtml(a.label || a.type) + '</span>' +
@@ -840,7 +846,7 @@ function renderAssistantData(d) {
     el.className = 'chat-bubble ai data-card';
     let html = '';
     if (d.recipes && d.recipes.length) {
-        html += '<div class="data-title">🍽️ 为你生成的菜</div>';
+        html += '<div class="data-title">' + nutriIcon('utensils') + ' 为你生成的菜</div>';
         d.recipes.forEach((r, idx) => {
             aiRecipeCache.push(r);
             const ri = aiRecipeCache.length - 1;
@@ -864,31 +870,31 @@ function renderAssistantData(d) {
                 '</div>' +
                 '<div class="dr-body">' +
                     '<div class="dr-actions">' +
-                        '<button class="fav-btn" onclick="event.stopPropagation();favoriteRecipe(' + ri + ')" title="收藏 ❤️">❤️ 收藏</button>' +
-                        '<button class="fav-btn book-btn" onclick="event.stopPropagation();addRecipeToBook(' + ri + ')" title="加入食谱本">📖 加入食谱本</button>' +
-                        '<button class="fav-btn diary-btn" onclick="event.stopPropagation();addRecipeToDiary(' + ri + ')" title="计入食物日记">🥗 计入食物日记</button>' +
+                        '<button class="fav-btn" onclick="event.stopPropagation();favoriteRecipe(' + ri + ')" title="收藏">' + nutriIcon('star') + ' 收藏</button>' +
+                        '<button class="fav-btn book-btn" onclick="event.stopPropagation();addRecipeToBook(' + ri + ')" title="加入食谱本">' + nutriIcon('book') + ' 加入食谱本</button>' +
+                        '<button class="fav-btn diary-btn" onclick="event.stopPropagation();addRecipeToDiary(' + ri + ')" title="计入食物日记">' + nutriIcon('utensils') + ' 计入食物日记</button>' +
                     '</div>' +
-                    (r.description ? '<div class="why">💡 ' + escHtml(r.description) + '</div>' : '') +
-                    (r.ingredients && r.ingredients.length ? '<div class="ings"><span class="dr-label">🥬 食材：</span>' +
+                    (r.description ? '<div class="why">' + nutriIcon('lightbulb') + ' ' + escHtml(r.description) + '</div>' : '') +
+                    (r.ingredients && r.ingredients.length ? '<div class="ings"><span class="dr-label">' + nutriIcon('leaf') + ' 食材：</span>' +
                         r.ingredients.map(i => '<span class="chip">' + escHtml(i) + '</span>').join('') + '</div>' : '') +
-                    (stepsText ? '<div class="dr-method"><span class="dr-label">👨‍🍳 做法：</span>' + escHtml(stepsText) + '</div>' : '') +
-                    (nutriText ? '<div class="dr-nutrition"><span class="dr-label">📊 营养：</span>' + escHtml(nutriText) + '</div>' : '') +
-                    (r.tags && r.tags.length ? '<div class="ings"><span class="dr-label">🏷️ 标签：</span>' +
+                    (stepsText ? '<div class="dr-method"><span class="dr-label">' + nutriIcon('chef') + ' 做法：</span>' + escHtml(stepsText) + '</div>' : '') +
+                    (nutriText ? '<div class="dr-nutrition"><span class="dr-label">' + nutriIcon('chart') + ' 营养：</span>' + escHtml(nutriText) + '</div>' : '') +
+                    (r.tags && r.tags.length ? '<div class="ings"><span class="dr-label">' + nutriIcon('tag') + ' 标签：</span>' +
                         r.tags.map(t => '<span class="chip">' + escHtml(t) + '</span>').join('') + '</div>' : '') +
                 '</div>' +
                 '</div>';
         });
     } else if (d.avgCalories != null) {
-        html += '<div class="data-title">📊 近 7 日营养</div>';
+        html += '<div class="data-title">' + nutriIcon('chart') + ' 近 7 日营养</div>';
         const fmt = (v) => v == null ? '—' : Math.round(v);
         html += '<div class="data-gap">' +
             '热量 ' + fmt(d.avgCalories) + ' kcal · ' +
             '蛋白质 ' + fmt(d.avgProtein) + ' g · ' +
             '碳水 ' + fmt(d.avgCarbs) + ' g · ' +
             '脂肪 ' + fmt(d.avgFat) + ' g</div>';
-        if (d.aiInsight) html += '<div class="why">🤖 ' + escHtml(d.aiInsight) + '</div>';
+        if (d.aiInsight) html += '<div class="why">' + nutriIcon('bot') + ' ' + escHtml(d.aiInsight) + '</div>';
     } else if (d.remainingSummary) {
-        html += '<div class="data-title">🎯 今日反馈</div>';
+        html += '<div class="data-title">' + nutriIcon('target') + ' 今日反馈</div>';
         html += '<div class="why">' + escHtml(d.remainingSummary) + '</div>';
     }
     if (!html) return;
@@ -1099,7 +1105,7 @@ function refreshStickers() {
             ' ondragstart="onRailChipDragStart(event)"' +
             ' onclick="mountRailChip(this)"' +
             ' title="点击挂载到输入框 · 拖到对话区直接发送 · 拖到输入框挂载">' +
-            '<span class="rc-emoji">' + emoji + '</span>' +
+            '<span class="rc-emoji">' + nutriIcon(emoji, 'rc-svg') + '</span>' +
             '<span class="rc-text">' + escHtml(label) + '</span>' +
             '<button class="rc-remove" onclick=\'event.stopPropagation();removeFromPicks(' + escAttr(JSON.stringify(st.kind)) + ',' + escAttr(JSON.stringify(st.key)) + ')\'>×</button>' +
             '</div>';
@@ -1268,22 +1274,22 @@ function renderBoard(data, weightStats) {
 
     if (likesBox) {
         likesBox.innerHTML = likes.length
-            ? likes.map(p => stickerBoardHtml('💚', p.foodName, 'likes', p.foodName)).join('')
+            ? likes.map(p => stickerBoardHtml('heart', p.foodName, 'likes', p.foodName)).join('')
             : '<div class="empty-note">还没有 —— 告诉 AI「我喜欢番茄」即可</div>';
     }
     if (dislikesBox) {
         dislikesBox.innerHTML = dislikes.length
-            ? dislikes.map(p => stickerBoardHtml('🚫', p.foodName, 'dislikes', p.foodName)).join('')
+            ? dislikes.map(p => stickerBoardHtml('ban', p.foodName, 'dislikes', p.foodName)).join('')
             : '<div class="empty-note">还没有 —— 告诉 AI「我讨厌香菜」即可</div>';
     }
     if (fridgeBox) {
         fridgeBox.innerHTML = fridge.length
-            ? fridge.map(f => stickerBoardHtml('🧊', f, 'fridge', f)).join('')
+            ? fridge.map(f => stickerBoardHtml('snow', f, 'fridge', f)).join('')
             : '<div class="empty-note">冰箱空的 —— 告诉 AI「我家有鸡蛋、西兰花」即可</div>';
     }
     if (personaBox) {
         personaBox.innerHTML = personaTags.length
-            ? personaTags.map(t => stickerBoardHtml('🎭', t, 'persona', t)).join('')
+            ? personaTags.map(t => stickerBoardHtml('mask', t, 'persona', t)).join('')
             : '<div class="empty-note">还没有 —— 告诉 AI「你扮演温柔的女友」或直接点 + 添加</div>';
     }
     if (gapBox) {
@@ -1300,7 +1306,7 @@ function renderBoard(data, weightStats) {
                     const barWidth = Math.min(g.percent, 150);
                     const gapKey = g.nutrient + ' ' + g.issue + ' ' + g.percent + '%';
                     html += '<div class="gap-bar-row" draggable="true" ondragstart="onGapDragStart(event)" data-gap-key="' + escAttr(gapKey) + '" title="可拖到左侧便利贴或对话挂载">' +
-                        '<span class="gap-bar-label">' + (g.issue === '偏低' ? '🎯' : '⚠️') + ' ' + g.nutrient + '</span>' +
+                        '<span class="gap-bar-label">' + nutriIcon(g.issue === '偏低' ? 'target' : 'alert') + ' ' + g.nutrient + '</span>' +
                         '<span class="gap-bar-val ' + g.cssClass + '">' + g.issue + ' ' + g.percent + '%</span>' +
                         '<div class="gap-bar-track"><div class="gap-bar-fill ' + g.cssClass + '" style="width:' + barWidth + 'px"></div></div>' +
                         '</div>';
@@ -1308,7 +1314,7 @@ function renderBoard(data, weightStats) {
                 html += '</div>';
             }
             if (gap.aiInsight) {
-                html += '<div class="gap-insight">💡 ' + escHtml(gap.aiInsight) + '</div>';
+                html += '<div class="gap-insight">' + nutriIcon('lightbulb') + ' ' + escHtml(gap.aiInsight) + '</div>';
             }
             gapBox.innerHTML = html;
         }
@@ -1321,7 +1327,7 @@ function renderBoard(data, weightStats) {
         const conds = profile.healthConditions || [];
         if (currentHealthConditions.length === 0 && conds.length > 0) currentHealthConditions = conds.slice();
         healthBox.innerHTML = conds.length
-            ? conds.map(c => '<div class="sticker health-sticker"><span class="st-emoji">🩺</span><span class="st-text">' + escHtml(c) + '</span><button class="st-del" onclick=\'removeHealthCondition(' + escAttr(JSON.stringify(c)) + ')\'>×</button></div>').join('')
+            ? conds.map(c => '<div class="sticker health-sticker"><span class="st-emoji">' + nutriIcon('health', 'st-svg') + '</span><span class="st-text">' + escHtml(c) + '</span><button class="st-del" onclick=\'removeHealthCondition(' + escAttr(JSON.stringify(c)) + ')\'>×</button></div>').join('')
             : '<div class="empty-note">还没有 —— 点 + 添加疾病或身体状况（如高血压、乳糖不耐受）</div>';
     }
 
@@ -1344,23 +1350,23 @@ function renderBoard(data, weightStats) {
             : (profile.weightKg ? profile.weightKg + ' kg' : '未填');
         const fmtNum = (v, unit) => (v == null || v === '') ? '未填' : v + ' ' + unit;
         const items = [
-            ['👤', '性别', genderLabel],
-            ['🎂', '年龄', profile.age ? profile.age + ' 岁' : '未填'],
-            ['🧒', '年龄段', stageLabel],
-            ['📏', '身高', profile.heightCm ? profile.heightCm + ' cm' : '未填'],
-            ['⚖️', '体重', weightVal],
-            ['🎯', '目标', goalLabel],
-            ['🏃', '活动水平', activityLabel],
-            ['📍', '所在地区', cleanProfileText(profile.region)],
-            ['🔥', '每日热量', fmtNum(profile.dailyCalorieGoal, 'kcal')],
-            ['🍗', '蛋白质目标', fmtNum(profile.proteinGoal, 'g')],
-            ['🍚', '碳水目标', fmtNum(profile.carbsGoal, 'g')],
-            ['🥑', '脂肪目标', fmtNum(profile.fatGoal, 'g')]
+            ['user', '性别', genderLabel],
+            ['calendar', '年龄', profile.age ? profile.age + ' 岁' : '未填'],
+            ['users', '年龄段', stageLabel],
+            ['ruler', '身高', profile.heightCm ? profile.heightCm + ' cm' : '未填'],
+            ['scale', '体重', weightVal],
+            ['target', '目标', goalLabel],
+            ['activity', '活动水平', activityLabel],
+            ['pin', '所在地区', cleanProfileText(profile.region)],
+            ['flame', '每日热量', fmtNum(profile.dailyCalorieGoal, 'kcal')],
+            ['protein', '蛋白质目标', fmtNum(profile.proteinGoal, 'g')],
+            ['wheat', '碳水目标', fmtNum(profile.carbsGoal, 'g')],
+            ['leaf', '脂肪目标', fmtNum(profile.fatGoal, 'g')]
         ];
         profileBox.innerHTML = items.map(it =>
-            '<div class="ps-item"><span class="ps-emoji">' + it[0] + '</span>' +
+            '<div class="ps-item"><span class="ps-emoji">' + nutriIcon(it[0], 'ps-svg') + '</span>' +
             '<span class="ps-label">' + it[1] + '</span>' +
-            '<span class="ps-val">' + escHtml(it[2]) + '</span></div>'
+            '<span class="ps-val' + (it[2] === '未填' ? ' is-empty' : '') + '">' + escHtml(it[2]) + '</span></div>'
         ).join('');
         const incomplete = !upper(profile.gender) || !upper(profile.healthGoal) || !upper(profile.activityLevel)
             || cleanProfileText(profile.region, '') === '';
@@ -1394,7 +1400,7 @@ function stickerBoardHtml(emoji, text, kind, key) {
         ' ondragstart="onBoardStickerDragStart(event)"' +
         ' onclick=\'dropSticker(' + escAttr(JSON.stringify(stickerToPayload({kind, key}))) + ')\'' +
         ' title="拖到左侧便利贴 · 点一下也能直接发 AI">' +
-        '<span class="st-emoji">' + emoji + '</span>' +
+        '<span class="st-emoji">' + nutriIcon(emoji, 'st-svg') + '</span>' +
         '<span class="st-text">' + escHtml(text) + '</span>' +
         (del ? '<button class="st-del" onclick=\'event.stopPropagation();' + del + '\'>×</button>' : '') +
         '</div>';
@@ -1439,12 +1445,12 @@ function parseAndRenderRecipes(fullText, parentBubble) {
     const wrap = document.getElementById('chatMessages');
     const card = document.createElement('div');
     card.className = 'chat-bubble ai recipe-parse-card';
-    let html = '<div class="recipe-parse-head">🍳 检测到 ' + recipes.length + ' 道食谱</div>';
+    let html = '<div class="recipe-parse-head">' + nutriIcon('chef') + ' 检测到 ' + recipes.length + ' 道食谱</div>';
     recipes.forEach((r, i) => {
         html += '<div class="recipe-parse-item" data-index="' + i + '">' +
             '<span class="rpi-name">' + escHtml(r.name) + '</span>' +
             '<span class="rpi-desc">' + escHtml(r.desc) + '</span>' +
-            '<button class="rpi-fav" data-name="' + escHtml(r.name) + '" data-desc="' + escHtml(r.desc) + '" title="收藏">⭐ 收藏</button>' +
+            '<button class="rpi-fav" data-name="' + escHtml(r.name) + '" data-desc="' + escHtml(r.desc) + '" title="收藏">' + nutriIcon('star') + ' 收藏</button>' +
             '</div>';
     });
     card.innerHTML = html;
@@ -1463,7 +1469,7 @@ function parseAndRenderRecipes(fullText, parentBubble) {
             this.disabled = true;
             const ok = await saveFavoriteRecipe({ name: name, desc: desc });
             if (ok) {
-                this.textContent = '✅ 已收藏';
+                this.innerHTML = nutriIcon('star') + ' 已收藏';
                 this.style.opacity = '0.6';
             } else {
                 this.disabled = false;
@@ -1500,7 +1506,7 @@ function renderSmartFollowups(replyText) {
 
     const card = document.createElement('div');
     card.className = 'chat-bubble ai followup-card';
-    let html = '<div class="followup-head">🔧 拓展一下 · 就这次回复继续问</div><div class="followup-chips">';
+    let html = '<div class="followup-head">' + nutriIcon('wrench') + ' 拓展一下 · 就这次回复继续问</div><div class="followup-chips">';
     suggestions.forEach(s => {
         html += '<button class="followup-chip" data-text="' + escHtml(s) + '">' + escHtml(s) + '</button>';
     });
@@ -1743,8 +1749,8 @@ function addStickerInline(kind) {
     const wrap = document.createElement('div');
     wrap.className = 'inline-add';
     wrap.innerHTML = '<input class="inline-input" placeholder="' + escAttr(placeholder) + '" onkeydown=\'inlineAddKey(event, ' + escAttr(JSON.stringify(kind)) + ')\'>'
-        + '<button type="button" class="inline-btn" onclick=\'inlineAddSubmit(' + escAttr(JSON.stringify(kind)) + ')\'>✓</button>'
-        + '<button type="button" class="inline-cancel" onclick=\'inlineAddCancel(' + escAttr(JSON.stringify(kind)) + ')\'>×</button>';
+        + '<button type="button" class="inline-btn" onclick=\'inlineAddSubmit(' + escAttr(JSON.stringify(kind)) + ')\'>' + nutriIcon('check') + '</button>'
+        + '<button type="button" class="inline-cancel" onclick=\'inlineAddCancel(' + escAttr(JSON.stringify(kind)) + ')\'>' + nutriIcon('x') + '</button>';
     board.appendChild(wrap);
     const input = wrap.querySelector('.inline-input');
     input.focus();
@@ -1875,7 +1881,7 @@ function loadProactiveTip() {
             if (!wrap) return;
             const el = document.createElement('div');
             el.className = 'chat-bubble ai tips-card';
-            el.innerHTML = '<div class="bubble-head">💡 今日建议</div><div class="bubble-body">' + escHtml(tip) + '</div>';
+            el.innerHTML = '<div class="bubble-head">' + nutriIcon('lightbulb') + ' 今日建议</div><div class="bubble-body">' + escHtml(tip) + '</div>';
             wrap.appendChild(el);
             wrap.scrollTop = wrap.scrollHeight;
             localStorage.setItem(lastKey, today);
@@ -1923,7 +1929,7 @@ async function loadWeeklyReport(force) {
     if (!currentUser) { showToast('请先登录后再生成周报', 'error'); return; }
     const btn = document.getElementById('reportRegenerateBtn');
     const content = document.getElementById('reportContent');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ 生成中…'; }
+    if (btn) { btn.disabled = true; btn.innerHTML = nutriIcon('refresh') + ' 生成中…'; }
     content.innerHTML = '<div class="report-placeholder">正在汇总你本周的饮食、体重与饮水数据…</div>';
     try {
         const res = await apiFetch(`${API}/report/weekly${force ? '?force=true' : ''}`);
@@ -1933,7 +1939,7 @@ async function loadWeeklyReport(force) {
     } catch (e) {
         content.innerHTML = '<div class="report-placeholder err-text">' + escHtml(e.message || '生成失败') + '</div>';
     } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '🔄 生成本周报告'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = nutriIcon('refresh') + ' 生成本周报告'; }
     }
 }
 
@@ -1949,10 +1955,10 @@ function renderWeeklyReport(r) {
         const deltaStr = delta > 0 ? '+' + delta : '' + delta;
         meta.style.display = 'flex';
         meta.innerHTML =
-            '<span>📅 ' + escHtml(r.weekStart || '') + ' ~ ' + escHtml(r.weekEnd || '') + '</span>' +
-            '<span>🔥 日均 ' + Math.round(r.avgCalories || 0) + ' kcal</span>' +
-            '<span>⚖️ 体重 ' + deltaStr + ' kg</span>' +
-            '<span>💧 饮水 ' + Math.round(r.totalWaterMl || 0) + ' ml</span>' +
+            '<span>' + nutriIcon('calendar') + ' ' + ((r.weekStart && r.weekEnd) ? (escHtml(r.weekStart) + ' ~ ' + escHtml(r.weekEnd)) : '本周') + '</span>' +
+            '<span>' + nutriIcon('flame') + ' 日均 ' + Math.round(r.avgCalories || 0) + ' kcal</span>' +
+            '<span>' + nutriIcon('scale') + ' 体重 ' + deltaStr + ' kg</span>' +
+            '<span>' + nutriIcon('droplet') + ' 饮水 ' + Math.round(r.totalWaterMl || 0) + ' ml</span>' +
             '<span class="report-source">' + (r.aiProvider && r.aiProvider !== 'local' ? 'AI 生成 · ' + escHtml(r.aiProvider) : '本地规则生成') + '</span>';
     }
 }

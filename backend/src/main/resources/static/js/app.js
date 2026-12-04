@@ -13,6 +13,78 @@ const diaryRenderCache = new Map();
 const favoriteRenderCache = new Map();
 const recipeBookRenderCache = new Map();
 
+/* ===== 线性 SVG 图标（与侧边栏同一套 24 描边语言，currentColor 跟随主题） ===== */
+const NUTRI_ICONS = {
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.5a3.5 3.5 0 0 1 0 5.8"/><path d="M17.5 15.2c1.6.8 2.7 2.2 3.2 4.3"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+    ruler: '<path d="m3 17 14-14 4 4L7 21z"/><path d="m14 6 1.5 1.5M11 9l1.5 1.5M8 12l1.5 1.5"/>',
+    scale: '<path d="M12 3v18"/><path d="M5 7h14"/><path d="m7 7-2.5 5a3 3 0 0 0 5 0L7 7z"/><path d="m17 7-2.5 5a3 3 0 0 0 5 0L17 7z"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+    pin: '<path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    protein: '<path d="M15.5 3.5c1.5-1.5 4-1.5 5.5 0s1.5 4 0 5.5L13 17l-4-4z"/><path d="m8 12-4.5 4.5a2.1 2.1 0 0 0 3 3L11 15"/>',
+    wheat: '<path d="M12 22V8"/><path d="M12 8C12 5 10 3 7 3c0 3 2 5 5 5z"/><path d="M12 8c0-3 2-5 5-5 0 3-2 5-5 5z"/><path d="M12 14c0-3-2-5-5-5 0 3 2 5 5 5z"/><path d="M12 14c0-3 2-5 5-5 0 3-2 5-5 5z"/>',
+    leaf: '<path d="M5 19C5 9 12 4 20 4c0 8-5 15-15 15z"/><path d="M5 19c3-4 6-7 9-9"/>',
+    heart: '<path d="M12 21C7 17 3 13.5 3 8.7 3 6 5 4 7.5 4c1.5 0 3 .8 4.5 2.7C13.5 4.8 15 4 16.5 4 19 4 21 6 21 8.7c0 4.8-4 8.3-9 12.3z"/>',
+    health: '<path d="M12 21C7 17 3 13.5 3 8.7 3 6 5 4 7.5 4c1.5 0 3 .8 4.5 2.7C13.5 4.8 15 4 16.5 4 19 4 21 6 21 8.7c0 4.8-4 8.3-9 12.3z"/><path d="M7 12h3l1.5-2.5L13.5 13 15 10h2"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="m5.5 5.5 13 13"/>',
+    snow: '<path d="M12 2v20M4 6l16 12M20 6 4 18M12 2l-2.5 3M12 2l2.5 3M12 22l-2.5-3M12 22l2.5-3"/>',
+    mask: '<rect x="4" y="6" width="16" height="12" rx="2"/><circle cx="9" cy="11" r="1.2"/><circle cx="15" cy="11" r="1.2"/><path d="M9 15c1 1 2 1.5 3 1.5s2-.5 3-1.5"/>',
+    bot: '<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="12.5" r="1"/><circle cx="15" cy="12.5" r="1"/><path d="M9.5 15.5h5"/>',
+    chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    star: '<path d="M12 17.3 5.8 21l1.6-7L2 9.7l7.1-.6L12 2l2.9 7.1 7.1.6-5.4 4.3 1.6 7z"/>',
+    clipboard: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0"/><path d="M9 11h6M9 15h4"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    chartline: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    droplet: '<path d="M12 2.7c3.5 4.2 6 7.6 6 10.6A6 6 0 0 1 6 13.3c0-3 2.5-6.4 6-10.6z"/>',
+    utensils: '<path d="M7 3v7a2 2 0 0 0 4 0V3"/><path d="M9 10v11"/><path d="M17 3c-1.5 1.5-2 4-2 6l2 2v10"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h.01a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>',
+    home: '<path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/>',
+    bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    refresh: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    check: '<path d="m5 12 5 5L20 7"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/>',
+    lightbulb: '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.8.6 1.5 1.6 1.5 2.6h4c0-1 .7-2 1.5-2.6A6 6 0 0 0 12 3z"/>',
+    tag: '<path d="M3 12V4h8l9 9-8 8z"/><circle cx="8" cy="8" r="1.3"/>',
+    chef: '<path d="M6 14a4 4 0 0 1-1-7.9A5 5 0 0 1 12 3a5 5 0 0 1 7 3.1A4 4 0 0 1 18 14H6z"/><path d="M6 17h12M6 20h12"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+    swap: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+    monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/>',
+    alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+    wrench: '<path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3z"/>'
+};
+
+function nutriIcon(name, cls) {
+    const p = NUTRI_ICONS[name];
+    if (!p) return '';
+    const c = cls || 'nutri-ico';
+    return '<svg class="' + c + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+}
+window.nutriIcon = nutriIcon;
+
+/* 静态 HTML 中带 data-ico 的占位元素，统一回填为线性 SVG */
+function initStaticIcons() {
+    document.querySelectorAll('[data-ico]').forEach(el => {
+        const name = el.getAttribute('data-ico');
+        const cls = el.getAttribute('data-ico-cls') || '';
+        el.insertAdjacentHTML('afterbegin', nutriIcon(name, cls));
+    });
+    document.querySelectorAll('.modal-close').forEach(el => { el.innerHTML = nutriIcon('x'); });
+}
+
 /* marked / Chart.js 均为 CDN 依赖，缺失时降级但不能让整个脚本挂掉 */
 if (window.marked && typeof marked.setOptions === 'function') {
     marked.setOptions({ breaks: true, gfm: true });
@@ -112,8 +184,8 @@ function renderSideUser() {
         <div class="nav-user">
             <span class="nav-avatar">${escHtml(initial)}</span>
             <span class="user-name">${escHtml(displayName)}</span>
-            <button class="btn-icon" title="修改昵称" aria-label="修改昵称" onclick="editNickname()">✏</button>
-            <button class="btn-icon" title="退出登录" aria-label="退出登录" onclick="logout()">↩</button>
+            <button class="btn-icon" title="修改昵称" aria-label="修改昵称" onclick="editNickname()">${nutriIcon('edit')}</button>
+            <button class="btn-icon" title="退出登录" aria-label="退出登录" onclick="logout()">${nutriIcon('swap')}</button>
         </div>`;
 }
 
@@ -162,12 +234,30 @@ function initPwa() {
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         window.__deferredPwaPrompt = e;
-        if (showBanner) setTimeout(() => { banner.hidden = false; }, 2600);
+        if (showBanner) scheduleBannerReveal();
     });
 
     // iOS Safari 不支持 beforeinstallprompt，用提示代替
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    if (isIos && showBanner) setTimeout(() => { banner.hidden = false; }, 4200);
+    if (isIos && showBanner) scheduleBannerReveal();
+}
+
+// 横幅不在首屏立刻弹出：等用户首次交互（滚动 / 点击 / 按键）后再延迟显示，避免压住表单与输入区
+function scheduleBannerReveal() {
+    const banner = document.getElementById('pwaBanner');
+    if (!banner) return;
+    const reveal = () => {
+        window.removeEventListener('scroll', reveal);
+        window.removeEventListener('pointerdown', reveal);
+        window.removeEventListener('keydown', reveal);
+        if (localStorage.getItem('nutriai_pwa_dismissed') === '1') return;
+        setTimeout(() => {
+            if (localStorage.getItem('nutriai_pwa_dismissed') !== '1') banner.hidden = false;
+        }, 1200);
+    };
+    window.addEventListener('scroll', reveal, { once: true, passive: true });
+    window.addEventListener('pointerdown', reveal, { once: true, passive: true });
+    window.addEventListener('keydown', reveal, { once: true });
 }
 
 async function installPwa() {
@@ -211,6 +301,12 @@ function closeInstallSheet() {
     document.body.classList.remove('sheet-open');
 }
 
+function switchInstallVersion(version) {
+    document.querySelectorAll('#installSheet .install-version-tab').forEach(t => t.classList.toggle('active', t.dataset.version === version));
+    document.getElementById('installOnlinePanel').style.display = version === 'online' ? 'block' : 'none';
+    document.getElementById('installOfflinePanel').style.display = version === 'offline' ? 'block' : 'none';
+}
+
 async function downloadApk() {
     try {
         const res = await apiFetch(`${API}/app/download-apk`);
@@ -239,6 +335,7 @@ function dismissPwa() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    initStaticIcons();
     initForms();
     initAuthState();
     initGlobalHandlers();
@@ -289,10 +386,11 @@ function showLoggedInUI() {
     const initial = (displayName || 'U').trim().charAt(0).toUpperCase();
     const actions = document.getElementById('navActions');
     actions.innerHTML = `
+        <button class="btn-ghost" onclick="openInstallChoices()">安装 App</button>
         <div class="nav-user">
             <span class="nav-avatar">${escHtml(initial)}</span>
             <span class="user-name" id="userNameDisplay">${escHtml(displayName)}</span>
-            <button class="btn-icon" title="修改昵称" aria-label="修改昵称" onclick="editNickname()">✏️</button>
+            <button class="btn-icon" title="修改昵称" aria-label="修改昵称" onclick="editNickname()">${nutriIcon('edit')}</button>
             <button class="btn-icon" onclick="logout()">登出</button>
         </div>
     `;
@@ -324,7 +422,8 @@ function enterGuestMode() {
     });
 
     document.getElementById('navActions').innerHTML = `
-        <span class="guest-badge">👤 游客模式</span>
+        <button class="btn-ghost" onclick="openInstallChoices()">安装 App</button>
+        <span class="guest-badge">${nutriIcon('user')} 游客模式</span>
         <button class="btn-ghost" onclick="openAuthModal('login')">登录</button>
         <button class="btn-ghost-primary" onclick="openAuthModal('register')">免费注册</button>
     `;
@@ -395,35 +494,35 @@ function switchMainTab(name) {
 /* ---------------- 页面内快速跳转导航 ---------------- */
 const SECTION_NAV = {
     board: [
-        { sel: '[data-board="profileSummary"]', label: '基础信息', ico: '🧬' },
-        { sel: '[data-board="health"]', label: '身体状态', ico: '🩺' },
-        { sel: '[data-board="likes"]', label: '喜欢', ico: '💚' },
-        { sel: '[data-board="dislikes"]', label: '忌口', ico: '🚫' },
-        { sel: '[data-board="fridge"]', label: '冰箱', ico: '🧊' },
-        { sel: '[data-board="persona"]', label: '角色', ico: '🎭' },
-        { sel: '[data-board="gap"]', label: 'AI 提醒', ico: '🤖' }
+        { sel: '[data-board="profileSummary"]', label: '基础信息', ico: 'user' },
+        { sel: '[data-board="health"]', label: '身体状态', ico: 'health' },
+        { sel: '[data-board="likes"]', label: '喜欢', ico: 'heart' },
+        { sel: '[data-board="dislikes"]', label: '忌口', ico: 'ban' },
+        { sel: '[data-board="fridge"]', label: '冰箱', ico: 'snow' },
+        { sel: '[data-board="persona"]', label: '角色', ico: 'mask' },
+        { sel: '[data-board="gap"]', label: 'AI 提醒', ico: 'bot' }
     ],
     profile: [
-        { sel: '#profileForm .form-grid', label: '基本信息', ico: '🧬' },
-        { sel: '#profileForm .form-section-title', label: '营养目标', ico: '🥗' },
-        { sel: '#foodPrefs', label: '饮食偏好', ico: '🍚' }
+        { sel: '#profileForm .form-grid', label: '基本信息', ico: 'user' },
+        { sel: '#profileForm .form-section-title', label: '营养目标', ico: 'leaf' },
+        { sel: '#foodPrefs', label: '饮食偏好', ico: 'wheat' }
     ],
     weight: [
-        { sel: '#weightStats', label: '概览', ico: '📊' },
-        { sel: '[data-view="weight"] .chart-container', label: '趋势', ico: '📈' },
-        { sel: '#weightList', label: '记录', ico: '📋' }
+        { sel: '#weightStats', label: '概览', ico: 'chart' },
+        { sel: '[data-view="weight"] .chart-container', label: '趋势', ico: 'chartline' },
+        { sel: '#weightList', label: '记录', ico: 'clipboard' }
     ],
     water: [
-        { sel: '#waterStats', label: '概览', ico: '💧' },
-        { sel: '[data-view="water"] .chart-container', label: '趋势', ico: '📈' },
-        { sel: '#waterList', label: '记录', ico: '📋' }
+        { sel: '#waterStats', label: '概览', ico: 'droplet' },
+        { sel: '[data-view="water"] .chart-container', label: '趋势', ico: 'chartline' },
+        { sel: '#waterList', label: '记录', ico: 'clipboard' }
     ],
     report: [
-        { sel: '#reportContent', label: '周报', ico: '📋' }
+        { sel: '#reportContent', label: '周报', ico: 'clipboard' }
     ],
     diary: [
-        { sel: '#coachPanel', label: 'AI 教练', ico: '💬' },
-        { sel: '#foodDiarySection', label: '食物日记', ico: '🍽️' }
+        { sel: '#coachPanel', label: 'AI 教练', ico: 'chat' },
+        { sel: '#foodDiarySection', label: '当日记录', ico: 'utensils' }
     ]
 };
 
@@ -447,7 +546,7 @@ function renderSectionNav(view) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'section-nav-chip';
-        btn.innerHTML = '<span class="sni-ico">' + item.ico + '</span>' + item.label;
+        btn.innerHTML = '<span class="sni-ico">' + nutriIcon(item.ico, 'sni-svg') + '</span>' + item.label;
         btn.addEventListener('click', () => scrollToSection(target));
         mnav.appendChild(btn);
         sectionNavTargets.push({ target, btn });
@@ -538,20 +637,36 @@ async function loadUserProfile() {
         if (!data.data) return;
         const p = data.data;
         const form = document.getElementById('profileForm');
-        if (p.gender) form.gender.value = p.gender;
+        // 历史数据大小写不统一（male / MAINTAIN），匹配选项时统一按大写兜底
+        const setSelect = (name, val) => {
+            if (!val || !form[name]) return;
+            const raw = String(val).trim();
+            const opts = Array.from(form[name].options || []);
+            const hit = opts.find(o => o.value === raw) || opts.find(o => o.value === raw.toUpperCase());
+            if (hit) form[name].value = hit.value;
+        };
+        setSelect('gender', p.gender);
         if (p.age) form.age.value = p.age;
         if (p.heightCm) form.heightCm.value = p.heightCm;
         if (p.weightKg) form.weightKg.value = p.weightKg;
-        if (p.activityLevel) form.activityLevel.value = p.activityLevel;
-        if (p.healthGoal) form.healthGoal.value = p.healthGoal;
+        setSelect('activityLevel', p.activityLevel);
+        setSelect('healthGoal', p.healthGoal);
         if (p.tastePreferences && p.tastePreferences.length) {
+            const tastes = p.tastePreferences.map(t => String(t).toUpperCase());
             document.querySelectorAll('input[name="tastePreference"]').forEach(cb => {
-                cb.checked = p.tastePreferences.includes(cb.value);
+                cb.checked = tastes.includes(cb.value);
             });
         }
-        if (p.region) document.getElementById('regionSelect').value = p.region;
-        if (p.foodPreferences) document.getElementById('foodPrefs').value = p.foodPreferences.join(', ');
-        if (p.foodAllergies) document.getElementById('foodAllergies').value = p.foodAllergies.join(', ');
+        if (p.region) {
+            // 历史脏数据（如 "????"）不回填，避免表单里出现乱码
+            const region = typeof cleanProfileText === 'function' ? cleanProfileText(p.region, '') : p.region;
+            if (region) document.getElementById('regionSelect').value = region;
+        }
+        const cleanList = (arr) => (arr || [])
+            .map(v => (typeof cleanProfileText === 'function' ? cleanProfileText(v, '') : v))
+            .filter(Boolean);
+        if (p.foodPreferences) document.getElementById('foodPrefs').value = cleanList(p.foodPreferences).join(', ');
+        if (p.foodAllergies) document.getElementById('foodAllergies').value = cleanList(p.foodAllergies).join(', ');
         if (p.dailyCalorieGoal) document.getElementById('dailyCalorieGoal').value = p.dailyCalorieGoal;
         if (p.proteinGoal) document.getElementById('proteinGoal').value = p.proteinGoal;
         if (p.carbsGoal) document.getElementById('carbsGoal').value = p.carbsGoal;
@@ -780,7 +895,7 @@ async function loadCoachGap(profile) {
         html += gapBar('蛋白质', g.proteinPercent, g.targetProtein, g.avgProtein, ' g');
         html += gapBar('碳水', g.carbsPercent, g.targetCarbs, g.avgCarbs, ' g');
         html += gapBar('脂肪', g.fatPercent, g.targetFat, g.avgFat, ' g');
-        if (g.aiInsight) html += `<div class="gap-insight">🤖 ${escHtml(g.aiInsight)}</div>`;
+        if (g.aiInsight) html += `<div class="gap-insight">${nutriIcon('bot')} ${escHtml(g.aiInsight)}</div>`;
         box.innerHTML = html;
     } catch (e) {
         box.innerHTML = '<p class="muted">加载缺口数据失败</p>';
@@ -806,7 +921,7 @@ async function loadCoachFeedback(profile) {
         if (pct > 100) pct = 100;
         let html = `<div class="progress-line"><span>今日热量进度</span><b>${f.remainingSummary || ''}</b></div>`;
         html += `<div class="sum-bar"><div class="sum-fill" style="width:${pct}%"></div></div>`;
-        html += `<div class="fb-message">🤖 ${escHtml(f.message || '')}</div>`;
+        html += `<div class="fb-message">${nutriIcon('bot')} ${escHtml(f.message || '')}</div>`;
         box.innerHTML = html;
     } catch (e) {
         box.innerHTML = '<p class="muted">加载教练反馈失败</p>';
@@ -835,7 +950,7 @@ async function askCoach() {
         if (pct > 100) pct = 100;
         box.innerHTML = `<div class="progress-line"><span>今日热量进度</span><b>${f.remainingSummary || ''}</b></div>` +
             `<div class="sum-bar"><div class="sum-fill" style="width:${pct}%"></div></div>` +
-            `<div class="fb-message">🤖 ${escHtml(f.message || '')}</div>`;
+            `<div class="fb-message">${nutriIcon('bot')} ${escHtml(f.message || '')}</div>`;
     } catch (e) {
         box.innerHTML = '<p class="muted">网络错误，请稍后再试。</p>';
     }
@@ -868,7 +983,7 @@ async function generateFridge() {
 
 function renderFridgeResult(r) {
     let html = '';
-    if (r.summary) html += `<div class="fridge-summary">🤖 ${escHtml(r.summary)}</div>`;
+    if (r.summary) html += `<div class="fridge-summary">${nutriIcon('bot')} ${escHtml(r.summary)}</div>`;
     if (r.recipes && r.recipes.length) {
         html += r.recipes.map(rc => `
             <div class="fridge-dish">
@@ -877,7 +992,7 @@ function renderFridgeResult(r) {
                     ${rc.estimatedTime ? `<span class="tag">${escHtml(rc.estimatedTime)}</span>` : ''}
                     ${rc.difficulty ? `<span class="tag">${escHtml(rc.difficulty)}</span>` : ''}
                 </div>
-                ${rc.description ? `<p class="fridge-why">💡 ${escHtml(rc.description)}</p>` : ''}
+                ${rc.description ? `<p class="fridge-why">${nutriIcon('lightbulb')} ${escHtml(rc.description)}</p>` : ''}
                 ${rc.ingredients && rc.ingredients.length ? `<div class="fridge-ings">${rc.ingredients.map(i => `<span class="chip">${escHtml(i)}</span>`).join('')}</div>` : ''}
                 ${rc.steps && rc.steps.length ? `<ol class="fridge-steps">${rc.steps.map(s => `<li>${escHtml(s)}</li>`).join('')}</ol>` : ''}
             </div>`).join('');
@@ -1217,9 +1332,9 @@ function renderResult(r) {
             <div class="recipe-actions">
                 <button type="button" class="btn-pref like ${pref === 'LIKE' ? 'active' : ''}" data-action="pref-like" data-idx="${idx}">${pref === 'LIKE' ? '已喜欢' : '喜欢'}</button>
                 <button type="button" class="btn-pref dislike ${pref === 'DISLIKE' ? 'active' : ''}" data-action="pref-dislike" data-idx="${idx}">${pref === 'DISLIKE' ? '已避开' : '避开'}</button>
-                <button type="button" class="btn-fav ${fav ? 'active' : ''}" data-action="fav" data-idx="${idx}">${fav ? '已收藏' : '收藏'}</button>
-                <button type="button" class="btn-recipebook" data-action="recipebook" data-idx="${idx}">📖 加入食谱本</button>
-                <button type="button" class="btn-tag" data-action="reco-tag" data-idx="${idx}">🔖 便利贴</button>
+                <button type="button" class="btn-fav ${fav ? 'active' : ''}" data-action="fav" data-idx="${idx}">${nutriIcon('star')} ${fav ? '已收藏' : '收藏'}</button>
+                <button type="button" class="btn-recipebook" data-action="recipebook" data-idx="${idx}">${nutriIcon('book')} 加入食谱本</button>
+                <button type="button" class="btn-tag" data-action="reco-tag" data-idx="${idx}">${nutriIcon('bookmark')} 便利贴</button>
             </div>
         </div>`;
     }).join('') : '';
@@ -1462,11 +1577,11 @@ function renderWeightStats(s) {
     const changePrefix = s.changeKg > 0 ? '+' : '';
     document.getElementById('weightStats').innerHTML = `
         <div class="stat-item"><div class="stat-value">${s.totalRecords}</div><div class="stat-label">总记录数</div></div>
-        <div class="stat-item"><div class="stat-value">${s.currentWeight}kg</div><div class="stat-label">当前体重</div></div>
-        <div class="stat-item"><div class="stat-value ${changeClass}">${changePrefix}${s.changeKg}kg</div><div class="stat-label">变化量</div></div>
-        <div class="stat-item"><div class="stat-value">${s.changePercent}%</div><div class="stat-label">变化率</div></div>
-        <div class="stat-item"><div class="stat-value">${s.avgWeight}kg</div><div class="stat-label">平均体重</div></div>
-        <div class="stat-item"><div class="stat-value">${s.minWeight}kg / ${s.maxWeight}kg</div><div class="stat-label">最低 / 最高</div></div>
+        <div class="stat-item"><div class="stat-value">${s.currentWeight}<small>kg</small></div><div class="stat-label">当前体重</div></div>
+        <div class="stat-item"><div class="stat-value ${changeClass}">${changePrefix}${s.changeKg}<small>kg</small></div><div class="stat-label">变化量</div></div>
+        <div class="stat-item"><div class="stat-value">${s.changePercent}<small>%</small></div><div class="stat-label">变化率</div></div>
+        <div class="stat-item"><div class="stat-value">${s.avgWeight}<small>kg</small></div><div class="stat-label">平均体重</div></div>
+        <div class="stat-item"><div class="stat-value">${s.minWeight}<small>kg</small> / ${s.maxWeight}<small>kg</small></div><div class="stat-label">最低 / 最高</div></div>
     `;
 }
 
@@ -1490,10 +1605,11 @@ function renderWeightChart(items) {
             div.className = 'chart-empty';
             div.innerHTML = '<strong>还没有体重曲线</strong><span>添加第一条体重记录后，这里会显示趋势。</span>';
             box.appendChild(div);
+            box.classList.add('is-empty');
         }
         return;
     }
-    if (oldEmpty) oldEmpty.remove();
+    if (oldEmpty) { oldEmpty.remove(); box.classList.remove('is-empty'); }
     canvas.style.display = 'block';
     const dark = isDarkMode();
     const gridColor = dark ? 'rgba(255,255,255,.08)' : '#ece7db';
@@ -1607,10 +1723,10 @@ function renderWaterStats(s) {
     document.getElementById('waterStats').innerHTML = `
         <div class="stat-item"><div class="stat-value">${Math.round(s.todayAmountMl || 0)}<small>ml</small></div><div class="stat-label">今日已喝</div></div>
         <div class="stat-item"><div class="stat-value">${Math.round(s.targetMl || 2000)}<small>ml</small></div><div class="stat-label">每日目标</div></div>
-        <div class="stat-item"><div class="stat-value">${percent}%</div><div class="stat-label">今日达标率</div></div>
+        <div class="stat-item"><div class="stat-value">${percent}<small>%</small></div><div class="stat-label">今日达标率</div></div>
         <div class="stat-item"><div class="stat-value">${Math.round(s.weekTotalMl || 0)}<small>ml</small></div><div class="stat-label">近7天累计</div></div>
         <div class="stat-item"><div class="stat-value">${Math.round(s.weekAvgMl || 0)}<small>ml</small></div><div class="stat-label">近7天日均</div></div>
-        <div class="stat-item"><div class="stat-value">${s.weekDays} 天</div><div class="stat-label">近7天记录天数</div></div>
+        <div class="stat-item"><div class="stat-value">${s.weekDays}<small>天</small></div><div class="stat-label">近7天记录天数</div></div>
     `;
 }
 
@@ -1634,10 +1750,11 @@ function renderWaterChart(items) {
             div.className = 'chart-empty';
             div.innerHTML = '<strong>还没有饮水曲线</strong><span>记录第一条饮水后，这里会显示每日饮水量趋势。</span>';
             box.appendChild(div);
+            box.classList.add('is-empty');
         }
         return;
     }
-    if (oldEmpty) oldEmpty.remove();
+    if (oldEmpty) { oldEmpty.remove(); box.classList.remove('is-empty'); }
     canvas.style.display = 'block';
     const dark = isDarkMode();
     const gridColor = dark ? 'rgba(255,255,255,.08)' : '#ece7db';
@@ -1649,10 +1766,11 @@ function renderWaterChart(items) {
         data: { labels, datasets: [{
             label: '饮水量 (ml)',
             data,
-            backgroundColor: 'rgba(59,130,246,0.35)',
-            borderColor: '#3b82f6',
+            backgroundColor: dark ? 'rgba(143,174,155,0.30)' : 'rgba(36,91,67,0.16)',
+            borderColor: dark ? '#8fae9b' : '#245b43',
             borderWidth: 1.5,
-            borderRadius: 6
+            borderRadius: 6,
+            maxBarThickness: 64
         }]},
         options: {
             responsive: true,
@@ -1746,7 +1864,7 @@ async function loadFoodDiaryData() {
         diaryTotalPages = listData.data ? listData.data.totalPages || 1 : 1;
         renderDiarySummary(summaryData.data);
         renderDiaryList(listData.data || []);
-        renderWeeklyReport(weeklyData.data || []);
+        renderDiaryWeeklyReport(weeklyData.data || []);
         renderMonthlyReport(trendData.data || []);
         loadWeeklyCompare();
     } catch (e) {
@@ -1783,10 +1901,10 @@ function renderDiarySummary(d) {
 
     const pct = (val) => val != null ? Math.min(Math.round(val), 200) : 0;
     const barColor = (val) => {
-        if (val == null || val === 0) return '#ccc';
-        if (val >= 90 && val <= 110) return '#22c55e';
-        if (val > 110) return '#f97316';
-        return '#ef4444';
+        if (val == null || val === 0) return 'var(--line-2)';
+        if (val >= 90 && val <= 110) return 'var(--forest-2)';
+        if (val > 110) return 'var(--clay)';
+        return 'var(--gold)';
     };
 
     container.innerHTML = `
@@ -1858,7 +1976,7 @@ function buildDiaryItems(items) {
             <span class="diary-item-food">${escHtml(r.foodName)}</span>
             <span class="diary-item-nutri">${nutri}</span>
             <div class="diary-item-actions">
-                <button type="button" class="btn-tag" data-action="diary-tag" data-id="${escHtml(r.id)}">🔖 便利贴</button>
+                <button type="button" class="btn-tag" data-action="diary-tag" data-id="${escHtml(r.id)}">${nutriIcon('bookmark')} 便利贴</button>
                 <button type="button" class="btn-edit" data-action="edit-diary" data-id="${escHtml(r.id)}">编辑</button>
                 <button type="button" class="btn-delete" data-action="delete-diary" data-id="${escHtml(r.id)}">删除</button>
             </div>
@@ -1868,7 +1986,7 @@ function buildDiaryItems(items) {
 
 function showFoodDiaryForm() {
     document.getElementById('fdEditId').value = '';
-    document.getElementById('foodDiaryFormTitle').textContent = '➕ 添加食物';
+    document.getElementById('foodDiaryFormTitle').textContent = '添加食物';
     clearFdForm();
     document.getElementById('foodDiaryAddForm').style.display = 'block';
 }
@@ -2044,22 +2162,23 @@ function renderMonthlyCalorieChart(labels, calories, calGoal, gridColor, tickCol
         label: '热量摄入 (kcal)',
         data: calories,
         backgroundColor: calories.map(v => {
-            if (!calGoal) return 'rgba(18,183,106,0.55)';
+            if (!calGoal) return 'rgba(36,91,67,0.5)';
             const pct = v / calGoal;
-            if (pct >= 0.85 && pct <= 1.15) return 'rgba(34,197,94,0.6)';
-            if (pct > 1.15) return 'rgba(249,115,22,0.5)';
-            return 'rgba(239,68,68,0.45)';
+            if (pct >= 0.85 && pct <= 1.15) return 'rgba(36,91,67,0.6)';
+            if (pct > 1.15) return 'rgba(191,106,75,0.5)';
+            return 'rgba(185,145,51,0.45)';
         }),
         borderColor: calories.map(v => {
-            if (!calGoal) return '#12b76a';
+            if (!calGoal) return '#245b43';
             const pct = v / calGoal;
-            if (pct >= 0.85 && pct <= 1.15) return '#22c55e';
-            if (pct > 1.15) return '#f97316';
-            return '#ef4444';
+            if (pct >= 0.85 && pct <= 1.15) return '#245b43';
+            if (pct > 1.15) return '#bf6a4b';
+            return '#b99133';
         }),
         borderWidth: 1.5,
         borderRadius: 4,
-        borderSkipped: false
+        borderSkipped: false,
+        maxBarThickness: 26
     }];
 
     if (calGoal && calGoal > 0) {
@@ -2067,7 +2186,7 @@ function renderMonthlyCalorieChart(labels, calories, calGoal, gridColor, tickCol
             label: '目标热量',
             data: calories.map(() => calGoal),
             type: 'line',
-            borderColor: 'rgba(148,163,184,0.6)',
+            borderColor: '#a2aca3',
             borderDash: [6, 5],
             pointRadius: 0,
             borderWidth: 1.5,
@@ -2099,7 +2218,7 @@ function renderMonthlyCalorieChart(labels, calories, calGoal, gridColor, tickCol
     });
 }
 
-function renderWeeklyReport(weeklyData) {
+function renderDiaryWeeklyReport(weeklyData) {
     const section = document.getElementById('weeklyReportSection');
     if (!section) return;
 
@@ -2209,22 +2328,23 @@ function renderCalorieChart(labels, calories, calGoal, gridColor, tickColor, leg
         label: '热量摄入 (kcal)',
         data: calories,
         backgroundColor: calories.map(v => {
-            if (!calGoal) return 'rgba(18,183,106,0.55)';
+            if (!calGoal) return 'rgba(36,91,67,0.5)';
             const pct = v / calGoal;
-            if (pct >= 0.85 && pct <= 1.15) return 'rgba(34,197,94,0.6)';
-            if (pct > 1.15) return 'rgba(249,115,22,0.5)';
-            return 'rgba(239,68,68,0.45)';
+            if (pct >= 0.85 && pct <= 1.15) return 'rgba(36,91,67,0.6)';
+            if (pct > 1.15) return 'rgba(191,106,75,0.5)';
+            return 'rgba(185,145,51,0.45)';
         }),
         borderColor: calories.map(v => {
-            if (!calGoal) return '#12b76a';
+            if (!calGoal) return '#245b43';
             const pct = v / calGoal;
-            if (pct >= 0.85 && pct <= 1.15) return '#22c55e';
-            if (pct > 1.15) return '#f97316';
-            return '#ef4444';
+            if (pct >= 0.85 && pct <= 1.15) return '#245b43';
+            if (pct > 1.15) return '#bf6a4b';
+            return '#b99133';
         }),
         borderWidth: 1.5,
         borderRadius: 8,
-        borderSkipped: false
+        borderSkipped: false,
+        maxBarThickness: 46
     }];
 
     if (calGoal && calGoal > 0) {
@@ -2232,8 +2352,8 @@ function renderCalorieChart(labels, calories, calGoal, gridColor, tickColor, leg
             label: '目标 ' + calGoal + ' kcal',
             data: Array(labels.length).fill(calGoal),
             type: 'line',
-            borderColor: '#0c9a58',
-            borderWidth: 2.5,
+            borderColor: '#a2aca3',
+            borderWidth: 1.5,
             borderDash: [6, 4],
             pointRadius: 0,
             fill: false,
@@ -2278,43 +2398,43 @@ function renderNutrientChart(labels, protein, carbs, fat, proGoal, carbsGoal, fa
         {
             label: '蛋白质 (g)',
             data: protein,
-            borderColor: '#10b981',
-            backgroundColor: 'rgba(16,185,129,0.08)',
+            borderColor: '#245b43',
+            backgroundColor: 'rgba(36,91,67,0.08)',
             borderWidth: 2.5,
             tension: 0.35,
             fill: false,
             pointRadius: 5,
             pointHoverRadius: 7,
             pointBackgroundColor: '#fff',
-            pointBorderColor: '#10b981',
+            pointBorderColor: '#245b43',
             pointBorderWidth: 2
         },
         {
             label: '碳水 (g)',
             data: carbs,
-            borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245,158,11,0.08)',
+            borderColor: '#b99133',
+            backgroundColor: 'rgba(185,145,51,0.08)',
             borderWidth: 2.5,
             tension: 0.35,
             fill: false,
             pointRadius: 5,
             pointHoverRadius: 7,
             pointBackgroundColor: '#fff',
-            pointBorderColor: '#f59e0b',
+            pointBorderColor: '#b99133',
             pointBorderWidth: 2
         },
         {
             label: '脂肪 (g)',
             data: fat,
-            borderColor: '#ef4444',
-            backgroundColor: 'rgba(239,68,68,0.08)',
+            borderColor: '#bf6a4b',
+            backgroundColor: 'rgba(191,106,75,0.08)',
             borderWidth: 2.5,
             tension: 0.35,
             fill: false,
             pointRadius: 5,
             pointHoverRadius: 7,
             pointBackgroundColor: '#fff',
-            pointBorderColor: '#ef4444',
+            pointBorderColor: '#bf6a4b',
             pointBorderWidth: 2
         }
     ];
@@ -2323,7 +2443,7 @@ function renderNutrientChart(labels, protein, carbs, fat, proGoal, carbsGoal, fa
         datasets.push({
             label: '蛋白质目标 ' + proGoal + 'g',
             data: Array(labels.length).fill(proGoal),
-            borderColor: '#10b981',
+            borderColor: '#245b43',
             borderWidth: 1.5,
             borderDash: [5, 5],
             pointRadius: 0,
@@ -2335,7 +2455,7 @@ function renderNutrientChart(labels, protein, carbs, fat, proGoal, carbsGoal, fa
         datasets.push({
             label: '碳水目标 ' + carbsGoal + 'g',
             data: Array(labels.length).fill(carbsGoal),
-            borderColor: '#f59e0b',
+            borderColor: '#b99133',
             borderWidth: 1.5,
             borderDash: [5, 5],
             pointRadius: 0,
@@ -2347,7 +2467,7 @@ function renderNutrientChart(labels, protein, carbs, fat, proGoal, carbsGoal, fa
         datasets.push({
             label: '脂肪目标 ' + fatGoal + 'g',
             data: Array(labels.length).fill(fatGoal),
-            borderColor: '#ef4444',
+            borderColor: '#bf6a4b',
             borderWidth: 1.5,
             borderDash: [5, 5],
             pointRadius: 0,
@@ -2547,8 +2667,8 @@ function renderHistory(page) {
                 <div class="history-summary">${escHtml(h.summary || 'AI 推荐记录')}</div>
                 <div class="history-meta">
                     <span>${escHtml(new Date(h.createdAt).toLocaleString('zh-CN'))}</span>
-                    <span>🍴 ${escHtml(h.recipesCount || 0)} 个食谱</span>
-                    <span>🤖 ${escHtml(h.aiProvider || 'AI')}</span>
+                    <span>${nutriIcon('utensils')} ${escHtml(h.recipesCount || 0)} 个食谱</span>
+                    <span>${nutriIcon('bot')} ${escHtml(h.aiProvider || 'AI')}</span>
                 </div>
             </div>
             <div class="history-actions">
@@ -2760,7 +2880,7 @@ function renderFavorites(page) {
                 <div class="fav-meta">${escHtml(new Date(f.createdAt).toLocaleDateString('zh-CN'))}</div>
             </div>
             <div class="fav-actions">
-                <button type="button" class="btn-tag" data-action="fav-tag" data-id="${escHtml(f.id)}">🔖 便利贴</button>
+                <button type="button" class="btn-tag" data-action="fav-tag" data-id="${escHtml(f.id)}">${nutriIcon('bookmark')} 便利贴</button>
                 <button type="button" class="btn-link" data-action="fav-view" data-id="${escHtml(f.id)}">查看</button>
                 <button type="button" class="btn-delete" data-action="fav-delete" data-id="${escHtml(f.id)}">删除</button>
             </div>
@@ -2797,9 +2917,9 @@ function viewFavoriteDetail(fav) {
 
     // 顶部元信息：耗时 / 难度 / 来源
     const metaParts = [];
-    if (time) metaParts.push('⏱️ ' + escHtml(time));
-    if (difficulty) metaParts.push('🔥 难度 ' + escHtml(difficulty));
-    if (source) metaParts.push('📎 ' + escHtml(source));
+    if (time) metaParts.push(nutriIcon('clock') + ' ' + escHtml(time));
+    if (difficulty) metaParts.push(nutriIcon('flame') + ' 难度 ' + escHtml(difficulty));
+    if (source) metaParts.push(nutriIcon('tag') + ' ' + escHtml(source));
     if (metaParts.length) html += `<div class="recipe-meta">${metaParts.join(' · ')}</div>`;
 
     // 营养信息（对象或纯文本）
@@ -2821,9 +2941,9 @@ function viewFavoriteDetail(fav) {
         nutParts.push(nutrition.trim());
     }
     if (nutritionNote) {
-        html += `<div class="recipe-nutrition-note">💡 ${escHtml(nutritionNote)}</div>`;
+        html += `<div class="recipe-nutrition-note">${nutriIcon('lightbulb')} ${escHtml(nutritionNote)}</div>`;
     } else if (nutParts.length) {
-        html += `<div class="recipe-nutrition">🥗 ${nutParts.map(escHtml).join(' · ')}</div>`;
+        html += `<div class="recipe-nutrition">${nutriIcon('leaf')} ${nutParts.map(escHtml).join(' · ')}</div>`;
     }
 
     // 食材
@@ -2923,7 +3043,7 @@ function renderRecipeBook(page) {
     const pagination = document.getElementById('recipebookPagination');
 
     if (!page || !page.content || page.content.length === 0) {
-        container.innerHTML = '<div class="fav-empty">食谱本是空的。在 AI 推荐结果中点击「📖 加入食谱本」即可保存</div>';
+        container.innerHTML = '<div class="fav-empty">食谱本是空的。在 AI 推荐结果中点击「加入食谱本」即可保存</div>';
         pagination.innerHTML = '';
         return;
     }
@@ -2940,16 +3060,16 @@ function renderRecipeBook(page) {
             </div>
             ${r.description ? `<p class="recipebook-desc">${escHtml(r.description)}</p>` : ''}
             <div class="recipebook-nutrition">
-                ${r.calories != null ? `<span>🔥 ${escHtml(Math.round(r.calories))} kcal</span>` : ''}
-                ${r.proteinGrams != null ? `<span>🥩 蛋白 ${escHtml(r.proteinGrams)}g</span>` : ''}
-                ${r.carbsGrams != null ? `<span>🍚 碳水 ${escHtml(r.carbsGrams)}g</span>` : ''}
-                ${r.fatGrams != null ? `<span>🧈 脂肪 ${escHtml(r.fatGrams)}g</span>` : ''}
+                ${r.calories != null ? `<span>${nutriIcon('flame')} ${escHtml(Math.round(r.calories))} kcal</span>` : ''}
+                ${r.proteinGrams != null ? `<span>${nutriIcon('protein')} 蛋白 ${escHtml(r.proteinGrams)}g</span>` : ''}
+                ${r.carbsGrams != null ? `<span>${nutriIcon('wheat')} 碳水 ${escHtml(r.carbsGrams)}g</span>` : ''}
+                ${r.fatGrams != null ? `<span>${nutriIcon('leaf')} 脂肪 ${escHtml(r.fatGrams)}g</span>` : ''}
             </div>
             ${r.ingredientsText ? `<div class="recipebook-section"><strong>食材</strong><p>${escHtml(r.ingredientsText)}</p></div>` : ''}
             ${r.stepsText ? `<div class="recipebook-section"><strong>做法</strong><p>${escHtml(r.stepsText)}</p></div>` : ''}
             <div class="recipebook-actions">
-                <button type="button" class="btn-primary btn-sm" data-action="recipe-use" data-id="${escHtml(r.id)}">🥗 今天就吃这个</button>
-                <button type="button" class="btn-tag" data-action="recipe-tag" data-id="${escHtml(r.id)}">🔖 加到便利贴</button>
+                <button type="button" class="btn-primary btn-sm" data-action="recipe-use" data-id="${escHtml(r.id)}">${nutriIcon('utensils')} 今天就吃这个</button>
+                <button type="button" class="btn-tag" data-action="recipe-tag" data-id="${escHtml(r.id)}">${nutriIcon('bookmark')} 加到便利贴</button>
                 <button type="button" class="btn-delete" data-action="recipe-delete" data-id="${escHtml(r.id)}">删除</button>
             </div>
         </div>`;

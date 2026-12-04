@@ -30,6 +30,7 @@ public class AiCoachService {
     private final AiServiceFactory aiServiceFactory;
     private final FoodDiaryService foodDiaryService;
     private final FoodPreferenceService foodPreferenceService;
+    private final HistoryService historyService;
 
     /** 缺口解读缓存：userId → (fingerprint → aiInsight) */
     private final Map<Long, String> gapFingerprintCache = new ConcurrentHashMap<>();
@@ -205,7 +206,16 @@ public class AiCoachService {
             ctx.append("【会话强调·请严格遵守】").append(notes);
         }
         String context = ctx.length() == 0 ? "暂时没有饮食数据，给出均衡的搭配即可。" : ctx.toString();
-        return aiServiceFactory.getService().recommendFromFridge(req.getProfile(), req.getIngredients(), context);
+        RecommendationResponse response = aiServiceFactory.getService().recommendFromFridge(req.getProfile(), req.getIngredients(), context);
+        if (userId != null) {
+            try {
+                historyService.saveRecord(userId, req.getProfile(), response, response.getAiProvider());
+                log.info("冰箱推荐已保存到用户历史, userId={}", userId);
+            } catch (Exception e) {
+                log.warn("保存冰箱推荐历史失败（不影响推荐结果）: {}", e.getMessage());
+            }
+        }
+        return response;
     }
 
     private String buildWeeklyGapContext(Long userId) {

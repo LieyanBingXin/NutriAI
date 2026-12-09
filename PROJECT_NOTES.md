@@ -1,9 +1,9 @@
 # NutriAI 项目笔记
 
 > 创建日期：2026-09-11
-> 最后更新：2026-12-02（第十一周：单机版多账户切换；修复账户弹窗层级与样式缓存；重新打包便携 EXE 并推送安卓 APK 构建）
-> 当前状态：✅ Java 21 + Spring Boot 3.2 + MySQL 8；单机版多账户切换、饮水记录、AI 健康周报全链路验证通过；已通过 Cloudflare Tunnel 实现公网访问（手动开关，不开机自启）
-> 第九周 PPT 草稿见 [docs/reports/NutriAI_Week9_PPT_Draft.md](docs/reports/NutriAI_Week9_PPT_Draft.md)，第十周功能展示 PPT 草稿见 [docs/reports/NutriAI_Week10_PPT_Draft.md](docs/reports/NutriAI_Week10_PPT_Draft.md)，改版明细见 [docs/UI_REDESIGN_2026.md](docs/UI_REDESIGN_2026.md)，部署见 [deploy/README.md](deploy/README.md)
+> 最后更新：2026-12-04（第十二周：结构图标统一为线性描边 SVG；修复图表分区同名函数覆盖与卡片尺寸溢出；重新打包在线 jar、便携 EXE 并推送 CI 出安卓 APK）
+> 当前状态：✅ Java 21 + Spring Boot 3.2 + MySQL 8；单机版多账户切换、饮水记录、AI 健康周报全链路验证通过；本机可出 Electron 便携 EXE，安卓 APK 由 GitHub Actions 构建；已通过 Cloudflare Tunnel 实现公网访问（手动开关，不开机自启）
+> 第九周 PPT 草稿见 [docs/reports/NutriAI_Week9_PPT_Draft.md](docs/reports/NutriAI_Week9_PPT_Draft.md)，第十周功能展示 PPT 草稿见 [docs/reports/NutriAI_Week10_PPT_Draft.md](docs/reports/NutriAI_Week10_PPT_Draft.md)，第十二周单机版与 UI 优化草稿见 [docs/reports/NutriAI_Week12_PPT_Draft.md](docs/reports/NutriAI_Week12_PPT_Draft.md)，改版明细见 [docs/UI_REDESIGN_2026.md](docs/UI_REDESIGN_2026.md)，部署见 [deploy/README.md](deploy/README.md)
 
 ---
 
@@ -312,6 +312,103 @@
 ```
 · 电脑版便携 EXE 重新打包（NutriAI-Portable.exe，替换 app.asar）
 · 推送 main 分支，GitHub Actions 自动构建安卓 APK 并发布 apk-latest
+```
+
+---
+
+## 第十二周 · 单机版打包与 UI 优化（2026-12-04）
+
+> 主线：把看板 / 卡片 / 按钮 / 标签等处的彩色 emoji 统一为一套线性描边 SVG；修复周报图表分区被同名函数覆盖隐藏、图表卡片纵向溢出两处尺寸问题；重新出在线 jar、Windows 便携 EXE，并推送 CI 出安卓单机 APK。
+
+### 1. 图标体系统一为线性描边 SVG
+
+```
+规范（与侧边栏同一套 Feather 风格内联图标）：
+  · 24 viewBox、fill none、stroke currentColor、round caps/joins
+  · 注册表 NUTRI_ICONS + 工具函数 nutriIcon(name, cls) 集中在 app.js 顶部，挂 window.nutriIcon
+  · 静态 HTML 用 data-ico="name" 占位，initStaticIcons() 在 DOMContentLoaded 时
+    insertAdjacentHTML('afterbegin') 回填（保留原文字，不用 innerHTML 以免清掉占位文字）
+  · JS 动态渲染处直接调 nutriIcon(...)
+
+覆盖范围：看板分组标题、信息格、跳转 chips、更多菜单、便利贴贴纸、主/次按钮、
+卡片标题/标签/统计元信息，以及设置、退出登录、安卓在线版、Windows 桌面版等安装项。
+
+保留未动的 emoji/字形：对话正文语气 emoji、toast/状态文案、错误提示、拖拽载荷与
+导出纯文本前缀、趋势箭头 ⬆⬇➡、暗色切换字形、装饰 ✦、代码注释箭头等。
+```
+
+### 2. 单图标按钮对齐修复
+
+```
+问题：设置齿轮（.pt-icon）、便利贴确认 √（.btn-add-ok）等圆形/方形单图标按钮，
+原来靠 line-height 居中文字字形；换成内联 SVG 后 SVG 不走行高，图标偏左上。
+
+修复（双端 editorial.css）：
+  · .pt-icon / .btn-add-ok / .btn-mic / .btn-mic-chat / .btn-plus-sticker
+    { display:inline-flex; align-items:center; justify-content:center; }
+  · 补齐此前后端漏掉的 .fav-btn / .rpi-fav / .btn-tag 等弹性对齐块
+```
+
+### 3. 周报图表分区被同名函数覆盖（根因修复）
+
+```
+现象：「本周饮食报告」两张图（每日热量摄入 / 营养素趋势）所在分区始终隐藏，
+容器尺寸为 0；月度近 30 天趋势正常。
+
+根因：app.js 的周报图表渲染函数与 assistant.js 的 AI 周报渲染函数全局同名
+renderWeeklyReport；两个脚本同全局作用域，assistant.js 后加载，其定义覆盖了
+app.js 版本。日记数据流调用的其实是 assistant 那份（只写 AI 文字周报），
+从不触碰 weeklyReportSection，分区停留在 inline display:none。
+
+修复（双端）：
+  · app.js 图表版重命名为 renderDiaryWeeklyReport（定义 + 调用点同步）
+  · assistant.js 的 renderWeeklyReport 保持不变（服务其内部 AI 周报调用）
+  · 全量扫描顶层函数名，确认双端仅此一处跨文件同名冲突
+```
+
+### 4. 图表卡片尺寸溢出修复
+
+```
+问题：报告图表卡片固定高度，但标题 h4 + 底部图例未被 Chart.js 计入画布测量，
+画布按卡片内容盒铺满后把标题向下挤，月度卡片纵向溢出约 28px，坐标轴/图例被压。
+
+修复（双端 HTML + editorial.css）：
+  · 三张报告图表卡片改为 flex 列布局：标题固定，画布包入 .chart-body 填充剩余空间
+  · .chart-body { flex:1 1 auto; min-height:0; position:relative; }
+  · .chart-body canvas { position:absolute; inset:0; width/height:100% !important; }
+  · 体重 / 饮水卡片无标题，保持原结构不动
+
+验证（在线 demo 播种近 7 天记录后实测）：
+  · 周报、月报分区正常展开，三张卡片宽高一致
+  · 容器 clientHeight 与 scrollHeight 相等，无纵向溢出；坐标轴、图例完整
+```
+
+### 5. 单机版打包链路
+
+```
+Windows 便携 EXE（Electron，本地出包）：
+  · main.js 主进程内置本地 HTTP 服务托管前端（127.0.0.1，端口 8317-8320 轮询），
+    页面保持纯前端环境（nodeIntegration:false, contextIsolation:true）
+  · 软件渲染兜底：app.disableHardwareAcceleration()，规避受限机器硬件加速崩溃
+  · 便携版数据目录固定到 EXE 同目录 NutriAI-Data（PORTABLE_EXECUTABLE_DIR），
+    避免单文件解压到临时目录、退出后 userData 被系统清理导致丢数据
+  · electron-builder 打 win portable x64；Chart.js / marked 走本地 vendor，离线可用
+  · 产物：download/NutriAI-Windows.exe（内嵌 Chromium 运行时，普通环境免 Java、免依赖）
+
+安卓单机 APK（WebView 套壳，CI 出包）：
+  · MainActivity 用 WebViewAssetLoader 以 https 虚拟域 appassets.androidplatform.net
+    加载 assets/index.html，保证 IndexedDB / localStorage / fetch 直连第三方 AI
+    按正常浏览器行为工作，无需后端服务器
+  · 开启 JS / DOM 存储 / 数据库，关闭混合内容；UA 追加 NutriAIApp/2.0 供前端隐藏
+    「安装到主屏幕」入口；Bridge.saveBackup 对接系统文件选择器导出备份
+  · Gradle copyFrontend 任务在 preBuild 前把 frontend 静态资源
+    （index.html / favicon / manifest / css / js / vendor / icons / data）复制进 assets
+  · 本机无 Android SDK / Gradle / apksigner，APK 不在本地编译；推送 main 后由
+    GitHub Actions（.github/workflows/build-apk.yml）assembleDebug 并发布 apk-latest
+  · 产物：download/NutriAI-offline.apk（已校验内嵌前端为最新代码）
+
+在线后端：mvn -DskipTests package 重新打 Fat JAR，8080 /api/health 探活 200，
+jar 内 BOOT-INF/classes/static 已含本轮 CSS/JS/HTML 改动。
 ```
 
 ---
@@ -1143,16 +1240,15 @@ os.replace(jar_path + '.new', jar_path)
 - [x] Spring Boot DevTools（改 CSS/JS/HTML 自动重启加载）
 - [x] 预置测试账户 demo2026（含完整数据 + 超量/偏低达标率示例）
 
-### 📌 还没做
-- [ ] 登录状态持久化（刷新页面保持登录 —— 已有但需验证 session 策略）
-- [x] 周汇总图表（Chart.js 7 天热量柱状图 + 营养素趋势折线图 + 周统计卡片）
+### 📌 还没做（2026-12-09 订正）
 - [ ] AI 智能建议自动推送（"你今日碳水偏低，建议下一餐加一碗杂粮饭"）
-- [ ] 响应式布局手机端适配
 - [ ] Docker Compose（Spring Boot + MySQL + Nginx）
-- [x] 核心意图逻辑单元测试（AssistantIntentServiceTest 34/34 通过，2026-11-11）
-- [ ] 集成测试（MockMvc + WireMock，全链路）
-- [ ] PWA 离线支持
-- [ ] 便利贴 rail 跨设备同步（后端存储，当前是 localStorage 本地）
-- [x] 对话历史持久化（localStorage 存储 + 刷新恢复 DOM + 恢复 AI 上下文）（当前仅前端内存）
-- [x] 意图识别多轮上下文（matchIntent 结合 history，补充型消息拼装上一轮上下文 + 餐别继承上一轮）
 - [ ] 语音输入增强（当前基础 Web Speech API，需加错误处理 + 多语言）
+- [ ] 集成测试补全（在线版已有 AuthFlow / FoodDiary / RailState / WeightTracker 4 类；单机版前端 db.js + localApi.js 仍无自动化测试）
+
+### ✅ 已完成（原"还没做"订正，2026-12-09）
+- [x] 登录状态持久化（在线版 session + 单机版多账户，双端跳过登录主界面）
+- [x] 响应式布局手机端适配（第九周 320–1440px 回归通过）
+- [x] PWA 离线支持（sw.js 壳缓存 + offline.html，/api/ 不落盘）
+- [x] 便利贴 rail 跨设备同步（在线版 RailState 落库；单机版按设计保留本地）
+- [x] 周汇总图表 / 核心意图单元测试 / 对话历史持久化 / 意图多轮上下文（此前已标完成）

@@ -70,3 +70,9 @@ scrap/
 
 # 演示视频（体积大，不提交）
 docs/reports/*.mp4
+docs/演示视频/
+
+# 工作草稿、演示备份与截图（不提交）
+.dsh-work/
+NutriAI_backup_*.json
+docs/screenshots/

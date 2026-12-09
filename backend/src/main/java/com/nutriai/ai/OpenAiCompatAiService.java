@@ -1,5 +1,6 @@
 package com.nutriai.ai;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nutriai.config.NutriAiProperties;
@@ -344,6 +345,23 @@ public class OpenAiCompatAiService implements AiService {
     }
 
     @Override
+    public Map<String, Object> jsonResult(String systemPrompt, String userContent, int maxTokens) {
+        if (!isAvailable()) {
+            throw new IllegalStateException("AI API 未配置");
+        }
+        // 意图解析不注入 RAG，保证低 token 消耗且不受营养知识干扰
+        String raw = chatRaw(systemPrompt, userContent, maxTokens, 0.1);
+        try {
+            String content = objectMapper.readTree(raw).path("choices").path(0).path("message").path("content").asText("");
+            String json = extractJson(content);
+            return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
+        } catch (Exception e) {
+            log.error("[OpenAiCompat] 意图解析失败: {}", e.getMessage());
+            throw new AiApiException("openai-compat", "意图解析失败，请稍后重试", e);
+        }
+    }
+
+    @Override
     public Flux<String> chatStreamWithContext(String systemPrompt, String userContent) {
         if (!isAvailable()) {
             String fallback = "AI 助手暂未配置 API Key。请在启动时设置 AI_API_KEY 环境变量。不过简单指令仍然可用：记体重、记饮食、冰箱推荐、缺口查询。";
@@ -604,7 +622,7 @@ public class OpenAiCompatAiService implements AiService {
         }
     }
 
-    private String extractJson(String content) {
+    static String extractJson(String content) {
         String cleaned = content;
         Matcher fenced = Pattern.compile("```(?:json)?\\s*", Pattern.CASE_INSENSITIVE).matcher(content);
         if (fenced.find()) {
@@ -640,7 +658,7 @@ public class OpenAiCompatAiService implements AiService {
         return removeTrailingCommas(cleaned.substring(firstBrace));
     }
 
-    private String removeTrailingCommas(String json) {
+    static String removeTrailingCommas(String json) {
         return json.replaceAll(",\\s*([}\\]])", "$1");
     }
 }

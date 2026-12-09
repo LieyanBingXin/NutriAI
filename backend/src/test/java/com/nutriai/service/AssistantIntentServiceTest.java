@@ -3,10 +3,14 @@ package com.nutriai.service;
 import java.util.List;
 import java.util.Map;
 
+import com.nutriai.dto.AssistantChatResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 意图路由表的行为契约测试。
@@ -367,5 +371,135 @@ class AssistantIntentServiceTest {
         assertEquals("晚餐", service.mealTypeForHour(21));
         assertEquals("加餐", service.mealTypeForHour(22));
         assertEquals("加餐", service.mealTypeForHour(2));
+    }
+
+    // ========== AI 兜底结构化意图解析（规则优先、AI 兜底，仅在规则未命中时调用一次） ==========
+
+    @Test
+    @DisplayName("buildAiIntentResponse：体重记录映射成确认卡")
+    void aiWeightRecord() {
+        AssistantChatResponse resp = service.buildAiIntentResponse(
+                Map.of("intent", "WEIGHT_RECORD", "entities", Map.of("weightKg", 68.5), "reply", "识别到体重"),
+                "我最近瘦到 68.5 kg 了");
+        assertNotNull(resp);
+        assertTrue(resp.getReply().contains("68.5"));
+        assertEquals(1, resp.getPendingActions().size());
+        assertEquals("WEIGHT_RECORD", resp.getPendingActions().get(0).getType());
+    }
+
+    @Test
+    @DisplayName("buildAiIntentResponse：饮水记录映射")
+    void aiWaterRecord() {
+        AssistantChatResponse resp = service.buildAiIntentResponse(
+                Map.of("intent", "WATER_RECORD", "entities", Map.of("amountMl", 500), "reply", "识别到饮水"),
+                "喝了 500ml 水");
+        assertNotNull(resp);
+        assertEquals("WATER_RECORD", resp.getPendingActions().get(0).getType());
+        assertTrue(resp.getReply().contains("500"));
+    }
+
+    @Test
+    @DisplayName("buildAiIntentResponse：冰箱新增 / 移除映射")
+    void aiFridge() {
+        AssistantChatResponse add = service.buildAiIntentResponse(
+                Map.of("intent", "FRIDGE_ADD", "entities", Map.of("items", List.of("鸡胸肉", "西兰花"))),
+                "买点鸡胸肉和西兰花");
+        assertNotNull(add);
+        assertEquals("FRIDGE_ADD", add.getPendingActions().get(0).getType());
+        assertTrue(add.getReply().contains("鸡胸肉"));
+
+        AssistantChatResponse rm = service.buildAiIntentResponse(
+                Map.of("intent", "FRIDGE_REMOVE", "entities", Map.of("ingredient", "牛奶")),
+                "牛奶喝完了");
+        assertNotNull(rm);
+        assertEquals("FRIDGE_REMOVE", rm.getPendingActions().get(0).getType());
+        assertTrue(rm.getReply().contains("牛奶"));
+    }
+
+    @Test
+    @DisplayName("buildAiIntentResponse：偏好映射（喜欢 + 讨厌各一张卡）")
+    void aiPreference() {
+        AssistantChatResponse resp = service.buildAiIntentResponse(
+                Map.of("intent", "PREFERENCE", "entities", Map.of("preferences", List.of(
+                        Map.of("foodName", "鸡蛋", "preference", "LIKE"),
+                        Map.of("foodName", "香菜", "preference", "DISLIKE")))),
+                "我喜欢鸡蛋，讨厌香菜");
+        assertNotNull(resp);
+        assertEquals(2, resp.getPendingActions().size());
+        assertEquals("PREFERENCE", resp.getPendingActions().get(0).getType());
+        assertTrue(resp.getReply().contains("喜欢"));
+        assertTrue(resp.getReply().contains("不吃"));
+    }
+
+    @Test
+    @DisplayName("buildAiIntentResponse：饮食日记映射")
+    void aiFoodDiary() {
+        AssistantChatResponse resp = service.buildAiIntentResponse(
+                Map.of("intent", "FOOD_DIARY", "entities", Map.of("foodName", "番茄炒蛋", "mealType", "晚餐", "calories", 320)),
+                "晚餐吃了番茄炒蛋");
+        assertNotNull(resp);
+        assertEquals("FOOD_DIARY", resp.getPendingActions().get(0).getType());
+        assertTrue(resp.getReply().contains("番茄炒蛋"));
+        assertTrue(resp.getReply().contains("晚餐"));
+    }
+
+    @Test
+    @DisplayName("buildAiIntentResponse：画像更新映射（PUT 请求）")
+    void aiProfileUpdate() {
+        AssistantChatResponse resp = service.buildAiIntentResponse(
+                Map.of("intent", "PROFILE_UPDATE", "entities", Map.of("age", 30, "heightCm", 175, "weightKg", 68, "healthGoal", "减脂")),
+                "我 30 岁，175cm，68kg，想减脂");
+        assertNotNull(resp);
+        assertEquals("PROFILE_UPDATE", resp.getPendingActions().get(0).getType());
+        assertEquals("PUT", resp.getPendingActions().get(0).getMethod());
+        assertTrue(resp.getReply().contains("减脂"));
+    }
+
+    @Test
+    @DisplayName("buildAiIntentResponse：画像更新「维持」目标不再被跳过")
+    void aiProfileUpdateMaintain() {
+        AssistantChatResponse resp = service.buildAiIntentResponse(
+                Map.of("intent", "PROFILE_UPDATE", "entities", Map.of("healthGoal", "维持")),
+                "我想维持现在的体重");
+        assertNotNull(resp);
+        assertEquals("PROFILE_UPDATE", resp.getPendingActions().get(0).getType());
+        assertTrue(resp.getReply().contains("维持"));
+    }
+
+    @Test
+    @DisplayName("buildAiIntentResponse：CHAT 直接透传 reply，不生成确认卡")
+    void aiChatPassthrough() {
+        AssistantChatResponse resp = service.buildAiIntentResponse(
+                Map.of("intent", "CHAT", "entities", Map.of(), "reply", "今天心情不好吗？可以试试清淡一点"),
+                "今天心情不太好");
+        assertNotNull(resp);
+        assertEquals(0, resp.getPendingActions().size());
+        assertTrue(resp.getReply().contains("清淡"));
+    }
+
+    @Test
+    @DisplayName("buildAiIntentResponse：非法值 / 未知意图返回 null 以便降级")
+    void aiInvalidReturnsNull() {
+        assertNull(service.buildAiIntentResponse(null, "xx"));
+        assertNull(service.buildAiIntentResponse(
+                Map.of("intent", "WEIGHT_RECORD", "entities", Map.of("weightKg", 5)), "xx"));
+        assertNull(service.buildAiIntentResponse(
+                Map.of("intent", "WATER_RECORD", "entities", Map.of()), "xx"));
+        assertNull(service.buildAiIntentResponse(
+                Map.of("intent", "UNKNOWN", "entities", Map.of()), "xx"));
+    }
+
+    @Test
+    @DisplayName("buildAiIntentContext：便利贴标签与挂载食谱名进入上下文")
+    void aiContextIncludesStickyTags() {
+        List<Map<String, String>> tags = List.of(
+                Map.of("kind", "custom", "name", "食谱「番茄炒蛋」"),
+                Map.of("kind", "likes", "name", "鸡蛋"));
+        String ctx = service.buildAiIntentContext("就记这个", tags, null, null);
+        assertTrue(ctx.contains("番茄炒蛋"));
+        assertTrue(ctx.contains("食谱"));
+        assertTrue(ctx.contains("便利贴"));
+        assertTrue(ctx.contains("鸡蛋"));
+        assertTrue(ctx.contains("就记这个"));
     }
 }

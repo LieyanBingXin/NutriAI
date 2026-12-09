@@ -7,6 +7,7 @@ import com.nutriai.dto.UserProfileRequest;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
+import java.util.Map;
 
 public interface AiService {
 
@@ -60,6 +61,14 @@ public interface AiService {
      */
     default Flux<String> chatStreamWithContext(String systemPrompt, String userContent) {
         return Flux.just(chatWithContext(systemPrompt, userContent));
+    }
+
+    /**
+     * JSON 结构化意图解析——给定 system prompt + 用户上下文，返回模型输出的 JSON Map。
+     * 默认实现返回 null（表示该实现不支持结构化解析，调用方应降级为纯文本兜底）。
+     */
+    default Map<String, Object> jsonResult(String systemPrompt, String userContent, int maxTokens) {
+        return null;
     }
 
     String getProviderName();

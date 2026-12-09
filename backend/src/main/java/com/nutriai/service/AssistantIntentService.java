@@ -102,6 +102,36 @@ public class AssistantIntentService {
             "\n" +
             "语气：像懂营养学的好朋友，亲切、具体、不说废话。用「你」不用「您」。如果有 AI 角色设定标签，按标签调整语气。";
 
+    static final String AI_INTENT_PARSE_PROMPT = """
+            你是 NutriAI 的意图识别层。根据「用户本轮原话 + 便利贴标签 + 最近对话历史」，判断用户是否想执行一次【数据写入操作】，并只输出一个 JSON 对象。
+
+            【可识别 intent】
+            1. WEIGHT_RECORD 记录体重 → entities: {"weightKg": 数字}
+            2. WATER_RECORD 记录饮水 → entities: {"amountMl": 数字}
+            3. FRIDGE_ADD 往冰箱加食材 → entities: {"items": ["食材1","食材2"]}
+            4. FRIDGE_REMOVE 从冰箱移除/用完食材 → entities: {"ingredient": "食材名"}
+            5. PREFERENCE 表达食物偏好 → entities: {"preferences": [{"foodName":"食物","preference":"LIKE"或"DISLIKE"}]}
+            6. FOOD_DIARY 记录吃了/喝了某食物 → entities: {"foodName":"食物","mealType":"早餐/午餐/晚餐/加餐","calories":数字或null,"protein":数字或null,"carbs":数字或null,"fat":数字或null,"amountGram":数字或null}
+            7. PROFILE_UPDATE 更新画像 → entities: {"age":数字或null,"heightCm":数字或null,"weightKg":数字或null,"healthGoal":"减脂/增肌/增重/维持"或null}
+            8. CHAT 以上都不是（闲聊、询问、查进度、求推荐等） → entities: {}
+
+            【便利贴标签·务必遵守】
+            - 便利贴是用户挂在本轮对话上的补充信息，种类：likes=喜欢 / dislikes=讨厌 / fridge=冰箱已有 / gap=营养缺口 / custom=其他要求（可能含「食谱「XX」」）
+            - 用户常用「这个」「那个」「它」「刚才那个」「记这个」等指代词，必须结合便利贴标签和历史理解指向
+            - 若便利贴里挂了「食谱「XX」」，且用户说「这个/它/记这个/就它」等，intent 应为 FOOD_DIARY，foodName 填 XX
+            - 便利贴本身不构成用户本轮的操作，只有用户的话确实指向某写入操作时才产生对应 intent
+            - 用户说「喜欢/讨厌 + 食物」优先识别为 PREFERENCE，而不是 FOOD_DIARY
+
+            【判断原则】
+            - 宁可判为 CHAT，也不要强行曲解；不确定就判 CHAT
+            - 只输出 JSON，不要任何多余文字、不要 markdown 代码块
+
+            【输出格式】
+            {"intent":"...","entities":{...},"reply":"..."}
+            - intent 为写入操作时：reply 填一句自然亲切的确认语（如"识别到体重 68kg，要记入吗？"）
+            - intent 为 CHAT 时：reply 填对用户这句话的自然回复，可结合便利贴标签和历史给简短有用的建议，用「你」不用「您」，1-3 句，不用 markdown 标题
+            """;
+
     /** 单条意图规则：id + 匹配器。优先级完全由列表顺序决定，先匹配先命中 */
     private record IntentRule(String id, Predicate<String> matcher) {}
 
@@ -799,8 +829,211 @@ public class AssistantIntentService {
             return resp;
         }
 
-        // ========== 15. AI 兜底（带完整真实上下文 + 历史对话 + 身份设定） ==========
+        // ========== 15. AI 兜底（规则优先、AI 兜底：先做结构化意图解析，命中写入操作则返回确认卡） ==========
+        try {
+            Map<String, Object> parsed = aiParseIntent(msg, emphasizeTags, history, suggestedRecipes);
+            AssistantChatResponse aiResp = buildAiIntentResponse(parsed, msg);
+            if (aiResp != null && aiResp.getReply() != null && !aiResp.getReply().isBlank()) {
+                aiResp.setFromAi(true);
+                return aiResp;
+            }
+        } catch (Exception e) {
+            log.warn("AI 兜底意图解析失败，降级为纯文本兜底: {}", e.getMessage());
+        }
         return fallbackChat(userId, msg, today, profileCache, emphasizeTags, history, suggestedRecipes);
+    }
+
+    // ========== AI 结构化意图解析（规则优先、AI 兜底，仅在规则未命中时调用一次大模型） ==========
+
+    /** 构建意图解析上下文：便利贴标签 + 便利贴里挂的食谱名 + 最近对话 + 已推荐食谱 + 本轮原话 */
+    String buildAiIntentContext(String msg, java.util.List<java.util.Map<String, String>> emphasizeTags, java.util.List<java.util.Map<String, String>> history, java.util.List<java.util.Map<String, Object>> suggestedRecipes) {
+        java.util.List<String> parts = new ArrayList<>();
+        String tagNotes = buildEmphasizeNotes(emphasizeTags);
+        if (tagNotes != null && !tagNotes.isBlank()) parts.add("【便利贴标签】" + tagNotes);
+        String tagRecipe = extractRecipeNameFromTags(emphasizeTags);
+        if (tagRecipe != null) parts.add("【便利贴里挂的食谱名】" + tagRecipe);
+        if (history != null && !history.isEmpty()) {
+            int start = Math.max(0, history.size() - 6);
+            java.util.List<String> turns = new ArrayList<>();
+            for (int i = start; i < history.size(); i++) {
+                Map<String, String> t = history.get(i);
+                String content = t == null ? "" : String.valueOf(t.getOrDefault("content", "")).trim();
+                if (content.isEmpty()) continue;
+                turns.add(("user".equals(t.get("role")) ? "用户" : "助手") + "：" + content);
+            }
+            if (!turns.isEmpty()) parts.add("【最近对话】" + String.join("；", turns));
+        }
+        if (suggestedRecipes != null && !suggestedRecipes.isEmpty()) {
+            java.util.List<String> names = new ArrayList<>();
+            for (Map<String, Object> r : suggestedRecipes) {
+                if (r != null && r.get("name") != null) names.add(String.valueOf(r.get("name")));
+            }
+            if (!names.isEmpty()) parts.add("【本轮已推荐食谱】" + String.join("、", names));
+        }
+        parts.add("用户本轮原话：" + msg);
+        return String.join("\n", parts);
+    }
+
+    private Map<String, Object> aiParseIntent(String msg, java.util.List<java.util.Map<String, String>> emphasizeTags, java.util.List<java.util.Map<String, String>> history, java.util.List<java.util.Map<String, Object>> suggestedRecipes) {
+        String ctx = buildAiIntentContext(msg, emphasizeTags, history, suggestedRecipes);
+        return aiServiceFactory.getService().jsonResult(AI_INTENT_PARSE_PROMPT, ctx, 350);
+    }
+
+    /** 把 AI 返回的结构化 JSON 映射为现有确认卡结构；解析不到有效写入操作时返回 null 以便降级 */
+    AssistantChatResponse buildAiIntentResponse(Map<String, Object> parsed, String msg) {
+        if (parsed == null) return null;
+        AssistantChatResponse resp = new AssistantChatResponse();
+        String intent = parsed.get("intent") != null ? String.valueOf(parsed.get("intent")).toUpperCase() : "";
+        Object entObj = parsed.get("entities");
+        Map<?, ?> ent = Map.of();
+        if (entObj instanceof Map) ent = (Map<?, ?>) entObj;
+        String aiReply = parsed.get("reply") != null ? String.valueOf(parsed.get("reply")).trim() : "";
+
+        if ("WEIGHT_RECORD".equals(intent)) {
+            Double w = toDouble(ent.get("weightKg"));
+            if (w == null || w < 20 || w > 300) return null;
+            LocalDate recordDate = tryExtractRelativeDate(msg);
+            String dateLabel = recordDate.equals(LocalDate.now()) ? "今天" : recordDate.toString();
+            WeightRequest wr = new WeightRequest();
+            wr.setWeightKg(w);
+            wr.setRecordDate(recordDate);
+            resp.setReply("识别到体重：**" + w + " kg**（" + dateLabel + "），要记入体重记录吗？");
+            resp.getPendingActions().add(AssistantChatResponse.PendingAction.create("WEIGHT_RECORD", dateLabel + " " + w + " kg", "/api/weight", wr, "weight"));
+            return resp;
+        }
+        if ("WATER_RECORD".equals(intent)) {
+            Double ml = toDouble(ent.get("amountMl"));
+            if (ml == null || ml <= 0) return null;
+            long rounded = Math.round(ml);
+            WaterIntakeRequest wr = new WaterIntakeRequest();
+            wr.setAmountMl((double) rounded);
+            wr.setRecordDate(LocalDate.now());
+            String amountLabel = rounded + " ml";
+            resp.setReply("识别到饮水：**" + amountLabel + "**，要记入饮水记录吗？");
+            resp.getPendingActions().add(AssistantChatResponse.PendingAction.create("WATER_RECORD", "饮水 " + amountLabel, "/api/water", wr, "water"));
+            return resp;
+        }
+        if ("FRIDGE_ADD".equals(intent)) {
+            List<String> items = toStringList(ent.get("items"));
+            if (items.isEmpty()) return null;
+            resp.setReply("识别到冰箱食材：**" + String.join("、", items) + "**，要记入冰箱吗？");
+            resp.getPendingActions().add(AssistantChatResponse.PendingAction.create("FRIDGE_ADD", "记入冰箱：" + String.join("、", items), "/api/assistant/fridge/remember", Map.of("items", items), "fridge"));
+            return resp;
+        }
+        if ("FRIDGE_REMOVE".equals(intent)) {
+            String ing = ent.get("ingredient") != null ? String.valueOf(ent.get("ingredient")).trim() : "";
+            if (ing.isEmpty()) return null;
+            resp.setReply("要从冰箱里移除「**" + ing + "**」吗？");
+            resp.getPendingActions().add(AssistantChatResponse.PendingAction.create("FRIDGE_REMOVE", "移除：" + ing, "/api/assistant/fridge/forget", Map.of("ingredient", ing), "fridge"));
+            return resp;
+        }
+        if ("PREFERENCE".equals(intent)) {
+            List<String> likes = new ArrayList<>();
+            List<String> dislikes = new ArrayList<>();
+            Object prefsObj = ent.get("preferences");
+            if (prefsObj instanceof List) {
+                for (Object o : (List<?>) prefsObj) {
+                    if (!(o instanceof Map)) continue;
+                    Map<?, ?> p = (Map<?, ?>) o;
+                    String name = p.get("foodName") != null ? String.valueOf(p.get("foodName")).trim() : "";
+                    if (name.isEmpty()) continue;
+                    if ("DISLIKE".equalsIgnoreCase(String.valueOf(p.get("preference")))) dislikes.add(name);
+                    else likes.add(name);
+                }
+            }
+            if (likes.isEmpty() && dislikes.isEmpty()) return null;
+            StringBuilder sb = new StringBuilder("识别到偏好：");
+            if (!likes.isEmpty()) sb.append("喜欢「").append(String.join("、", likes)).append("」");
+            if (!likes.isEmpty() && !dislikes.isEmpty()) sb.append("，");
+            if (!dislikes.isEmpty()) sb.append("不吃「").append(String.join("、", dislikes)).append("」");
+            sb.append("。要记入偏好吗？");
+            resp.setReply(sb.toString());
+            for (String food : likes) {
+                resp.getPendingActions().add(AssistantChatResponse.PendingAction.create("PREFERENCE", "喜欢：" + food, "/api/food-preference", Map.of("foodName", food, "category", "food", "preference", "LIKE"), "food"));
+            }
+            for (String food : dislikes) {
+                resp.getPendingActions().add(AssistantChatResponse.PendingAction.create("PREFERENCE", "避开：" + food, "/api/food-preference", Map.of("foodName", food, "category", "food", "preference", "DISLIKE"), "food"));
+            }
+            return resp;
+        }
+        if ("FOOD_DIARY".equals(intent)) {
+            String foodName = ent.get("foodName") != null ? String.valueOf(ent.get("foodName")).trim() : "";
+            if (foodName.isEmpty()) return null;
+            String mealType = normalizeMealType(ent.get("mealType") != null ? String.valueOf(ent.get("mealType")) : mealTypeForHour(java.time.LocalTime.now().getHour()));
+            Double calD = toDouble(ent.get("calories"));
+            double cal = calD != null ? calD : 0.0;
+            FoodDiaryRequest request = new FoodDiaryRequest();
+            request.setFoodName(foodName);
+            request.setMealType(mealType);
+            request.setCalories(cal);
+            request.setProtein(toDouble(ent.get("protein")));
+            request.setCarbs(toDouble(ent.get("carbs")));
+            request.setFat(toDouble(ent.get("fat")));
+            request.setAmountGram(toDouble(ent.get("amountGram")));
+            LocalDate diaryDate = tryExtractRelativeDate(msg);
+            request.setRecordDate(diaryDate);
+            String summary = foodName + " · " + mealType + " · " + Math.round(cal) + " kcal";
+            String dateTip = diaryDate.equals(LocalDate.now()) ? "今天" : diaryDate.toString();
+            resp.setReply("识别到：**" + summary + "**（" + dateTip + "），要记入饮食日记吗？");
+            resp.getPendingActions().add(AssistantChatResponse.PendingAction.create("FOOD_DIARY", summary, "/api/food-diary", request, "food"));
+            return resp;
+        }
+        if ("PROFILE_UPDATE".equals(intent)) {
+            UserProfileDto dto = new UserProfileDto();
+            List<String> changes = new ArrayList<>();
+            Integer age = toInt(ent.get("age"));
+            if (age != null && age > 0 && age < 150) { dto.setAge(age); changes.add("年龄：" + age + "岁"); }
+            Double h = toDouble(ent.get("heightCm"));
+            if (h != null && h > 30 && h < 250) { dto.setHeightCm(h); changes.add("身高：" + h + "cm"); }
+            Double w = toDouble(ent.get("weightKg"));
+            if (w != null && w > 2 && w < 300) { dto.setWeightKg(w); changes.add("体重：" + w + "kg"); }
+            String goalRaw = ent.get("healthGoal") != null ? String.valueOf(ent.get("healthGoal")) : "";
+            String goal = null;
+            if (goalRaw.matches(".*(减|瘦|lose).*")) goal = "LOSE_WEIGHT";
+            else if (goalRaw.matches(".*(增肌|肌肉|build).*")) goal = "BUILD_MUSCLE";
+            else if (goalRaw.matches(".*(增重|变重|gain).*")) goal = "GAIN_WEIGHT";
+            else if (goalRaw.matches(".*(维持|保持|maintain).*")) goal = "MAINTAIN";
+            if (goal != null) {
+                dto.setHealthGoal(goal);
+                changes.add("目标：" + (goal.equals("LOSE_WEIGHT") ? "减脂" : goal.equals("BUILD_MUSCLE") ? "增肌" : goal.equals("GAIN_WEIGHT") ? "增重" : "维持"));
+            }
+            if (changes.isEmpty()) return null;
+            resp.setReply("识别到画像更新：**" + String.join("、", changes) + "**，要保存吗？");
+            resp.getPendingActions().add(AssistantChatResponse.PendingAction.create("PROFILE_UPDATE", String.join("、", changes), "/api/user/profile", dto, "profile", "PUT"));
+            return resp;
+        }
+        if (!aiReply.isEmpty()) {
+            resp.setReply(aiReply);
+            resp.setFromAi(true);
+            return resp;
+        }
+        return null;
+    }
+
+    private Double toDouble(Object o) {
+        if (o == null) return null;
+        if (o instanceof Number) return ((Number) o).doubleValue();
+        try { return Double.parseDouble(String.valueOf(o).trim()); } catch (NumberFormatException e) { return null; }
+    }
+
+    private Integer toInt(Object o) {
+        Double d = toDouble(o);
+        return d == null ? null : d.intValue();
+    }
+
+    private List<String> toStringList(Object o) {
+        List<String> out = new ArrayList<>();
+        if (o instanceof List) {
+            for (Object x : (List<?>) o) {
+                if (x == null) continue;
+                String s = String.valueOf(x).trim();
+                if (!s.isEmpty()) out.add(s);
+            }
+        } else if (o != null) {
+            String s = String.valueOf(o).trim();
+            if (!s.isEmpty()) out.add(s);
+        }
+        return out;
     }
 
     private AssistantChatResponse fallbackChat(Long userId, String msg, DailyNutritionDto today, UserProfileRequest profileCache, java.util.List<java.util.Map<String, String>> emphasizeTags, java.util.List<java.util.Map<String, String>> history, java.util.List<java.util.Map<String, Object>> suggestedRecipes) {
@@ -896,7 +1129,23 @@ public class AssistantIntentService {
             }
         }
 
-        // AI 兜底 → 直接走流式（只调用一次大模型）
+        // AI 兜底 → 先做结构化意图解析，命中（含 CHAT 直接回复）则一次性返回；否则走流式纯文本
+        try {
+            Map<String, Object> parsed = aiParseIntent(rawMessage, emphasizeTags, history, suggestedRecipes);
+            AssistantChatResponse aiResp = buildAiIntentResponse(parsed, rawMessage);
+            if (aiResp != null && aiResp.getReply() != null && !aiResp.getReply().isBlank()) {
+                aiResp.setFromAi(true);
+                try {
+                    String json = objectMapper.writeValueAsString(aiResp);
+                    return reactor.core.publisher.Flux.just(json, "[DONE]");
+                } catch (Exception e) {
+                    log.warn("流式兜底意图打包失败，降级为纯文本流: {}", e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("流式兜底意图解析失败，降级为纯文本流: {}", e.getMessage());
+        }
+
         DailyNutritionDto today = null;
         try { today = foodDiaryService.getDailySummary(userId, java.time.LocalDate.now()); } catch (Exception ignored) {}
         UserProfileRequest profileCache = fallbackProfile(userId);

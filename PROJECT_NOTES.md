@@ -1241,14 +1241,16 @@ os.replace(jar_path + '.new', jar_path)
 - [x] 预置测试账户 demo2026（含完整数据 + 超量/偏低达标率示例）
 
 ### 📌 还没做（2026-12-09 订正）
-- [ ] AI 智能建议自动推送（"你今日碳水偏低，建议下一餐加一碗杂粮饭"）
+- [~] AI 智能建议自动推送 —— 已取消（用户明确否定：不该主动推送、白白消耗 TOKEN；改为「规则优先 + AI 兜底」按需识别，仅在规则未命中时才调用 AI）
 - [ ] Docker Compose（Spring Boot + MySQL + Nginx）
 - [ ] 语音输入增强（当前基础 Web Speech API，需加错误处理 + 多语言）
-- [ ] 集成测试补全（在线版已有 AuthFlow / FoodDiary / RailState / WeightTracker 4 类；单机版前端 db.js + localApi.js 仍无自动化测试）
-
 ### ✅ 已完成（原"还没做"订正，2026-12-09）
 - [x] 登录状态持久化（在线版 session + 单机版多账户，双端跳过登录主界面）
 - [x] 响应式布局手机端适配（第九周 320–1440px 回归通过）
 - [x] PWA 离线支持（sw.js 壳缓存 + offline.html，/api/ 不落盘）
 - [x] 便利贴 rail 跨设备同步（在线版 RailState 落库；单机版按设计保留本地）
+- [x] 集成测试补全（在线版已有 AuthFlow / FoodDiary / RailState / WeightTracker 4 类；单机版前端 db.js + localApi.js + assistantChat 共 38 条全绿，Node 原生 test + fake-indexeddb 垫片，含 AI 兜底结构化意图解析 + 便利贴标签上下文 4 条）
+- [x] 在线版后端对称实现「规则优先 + AI 兜底」结构化意图解析（AiService 新增 jsonResult，OpenAiCompatAiService 实现 JSON 结构化输出；AssistantIntentService 在 FALLBACK_AI 分支先做结构化解析、命中写入操作返回确认卡、失败降级纯文本；chatStream 同样接入；便利贴标签与挂载食谱名进入意图解析上下文；AssistantIntentServiceTest 34→44 条全绿，mvn test 全量通过）
+- [x] 在线版后端 AI 兜底真实链路验证（extractJson 单元测试 10 条覆盖代码块/尾随逗号/前后夹文字/字符串内花括号/截断等真实返回形态；AiIntentLiveTest 真实 DeepSeek 冒烟测试 3 条全绿——便利贴挂食谱名 + 指代「就记这个」正确解析为 FOOD_DIARY、自然语言报体重 → WEIGHT_RECORD、闲聊 → CHAT；后端全量 88 条 + live 3 条 = 91 条，mvn test 全绿；live 测试用 @Tag("live") + @EnabledIfEnvironmentVariable 标记，无 AI_API_KEY 时自动跳过，不烧 token）
+- [x] AI 兜底「维持」目标对齐（前后端 PROFILE_UPDATE 分支移除对 MAINTAIN 的排除，让「维持/保持」也落入写入范围，与规则分支行为一致；前端 assistant-chat.test.js 38→39 条全绿，后端 AssistantIntentServiceTest 44→45 条全绿，mvn test 排除 live 全量通过）
 - [x] 周汇总图表 / 核心意图单元测试 / 对话历史持久化 / 意图多轮上下文（此前已标完成）

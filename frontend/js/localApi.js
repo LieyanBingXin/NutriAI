@@ -2333,6 +2333,179 @@
         return resp;
     }
 
+    /* ===== AI 兜底意图解析（规则优先，规则未命中才走到这里，最小化 TOKEN 消耗） ===== */
+    const AI_INTENT_PARSE_PROMPT = `你是 NutriAI 的意图识别层。根据「用户本轮原话 + 便利贴标签 + 最近对话历史」，判断用户是否想执行一次【数据写入操作】，并只输出一个 JSON 对象。
+
+【可识别 intent】
+1. WEIGHT_RECORD 记录体重 → entities: {"weightKg": 数字}
+2. WATER_RECORD 记录饮水 → entities: {"amountMl": 数字}
+3. FRIDGE_ADD 往冰箱加食材 → entities: {"items": ["食材1","食材2"]}
+4. FRIDGE_REMOVE 从冰箱移除/用完食材 → entities: {"ingredient": "食材名"}
+5. PREFERENCE 表达食物偏好 → entities: {"preferences": [{"foodName":"食物","preference":"LIKE"或"DISLIKE"}]}
+6. FOOD_DIARY 记录吃了/喝了某食物 → entities: {"foodName":"食物","mealType":"早餐/午餐/晚餐/加餐","calories":数字或null,"protein":数字或null,"carbs":数字或null,"fat":数字或null,"amountGram":数字或null}
+7. PROFILE_UPDATE 更新画像 → entities: {"age":数字或null,"heightCm":数字或null,"weightKg":数字或null,"healthGoal":"减脂/增肌/增重/维持"或null}
+8. CHAT 以上都不是（闲聊、询问、查进度、求推荐等） → entities: {}
+
+【便利贴标签·务必遵守】
+- 便利贴是用户挂在本轮对话上的补充信息，种类：likes=喜欢 / dislikes=讨厌 / fridge=冰箱已有 / gap=营养缺口 / custom=其他要求（可能含「食谱「XX」」）
+- 用户常用「这个」「那个」「它」「刚才那个」「记这个」等指代词，必须结合便利贴标签和历史理解指向
+- 若便利贴里挂了「食谱「XX」」，且用户说「这个/它/记这个/就它」等，intent 应为 FOOD_DIARY，foodName 填 XX
+- 便利贴本身不构成用户本轮的操作，只有用户的话确实指向某写入操作时才产生对应 intent
+- 用户说「喜欢/讨厌 + 食物」优先识别为 PREFERENCE，而不是 FOOD_DIARY
+
+【判断原则】
+- 宁可判为 CHAT，也不要强行曲解；不确定就判 CHAT
+- 只输出 JSON，不要任何多余文字、不要 markdown 代码块
+
+【输出格式】
+{"intent":"...","entities":{...},"reply":"..."}
+- intent 为写入操作时：reply 填一句自然亲切的确认语（如"识别到体重 68kg，要记入吗？"）
+- intent 为 CHAT 时：reply 填对用户这句话的自然回复，可结合便利贴标签和历史给简短有用的建议，用「你」不用「您」，1-3 句，不用 markdown 标题`;
+
+    function buildAiIntentContext(msg, emphasizeTags, history, suggestedRecipes) {
+        const parts = [];
+        const tagNotes = buildEmphasizeNotes(emphasizeTags);
+        if (tagNotes && tagNotes.trim()) parts.push('【便利贴标签】' + tagNotes);
+        const tagRecipe = extractRecipeNameFromTags(emphasizeTags);
+        if (tagRecipe) parts.push('【便利贴里挂的食谱名】' + tagRecipe);
+        if (history && history.length) {
+            const start = Math.max(0, history.length - 6);
+            const turns = [];
+            for (let i = start; i < history.length; i++) {
+                const t = history[i];
+                const content = t && t.content ? String(t.content).trim() : '';
+                if (!content) continue;
+                turns.push((t.role === 'user' ? '用户' : '助手') + '：' + content);
+            }
+            if (turns.length) parts.push('【最近对话】' + turns.join('；'));
+        }
+        if (suggestedRecipes && suggestedRecipes.length) {
+            const names = suggestedRecipes.map(function (r) { return r && r.name ? r.name : ''; }).filter(Boolean);
+            if (names.length) parts.push('【本轮已推荐食谱】' + names.join('、'));
+        }
+        parts.push('用户本轮原话：' + msg);
+        return parts.join('\n');
+    }
+
+    async function aiParseIntent(msg, emphasizeTags, history, suggestedRecipes) {
+        const ctx = buildAiIntentContext(msg, emphasizeTags, history, suggestedRecipes);
+        const parsed = await window.AI.jsonResult([
+            { role: 'system', content: AI_INTENT_PARSE_PROMPT },
+            { role: 'user', content: ctx }
+        ], { maxTokens: 350, temperature: 0.1 });
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+    }
+
+    function buildAiIntentResponse(parsed, msg) {
+        const resp = emptyResp();
+        const intent = parsed && parsed.intent ? String(parsed.intent).toUpperCase() : '';
+        const ent = (parsed && parsed.entities && typeof parsed.entities === 'object') ? parsed.entities : {};
+        const aiReply = parsed && parsed.reply ? String(parsed.reply).trim() : '';
+
+        if (intent === 'WEIGHT_RECORD') {
+            const w = parseFloat(ent.weightKg);
+            if (isNaN(w) || w < 20 || w > 300) return null;
+            const recordDate = tryExtractRelativeDate(msg);
+            const dateLabel = recordDate === today() ? '今天' : recordDate;
+            resp.reply = '识别到体重：**' + w + ' kg**（' + dateLabel + '），要记入体重记录吗？';
+            resp.pendingActions.push(pendingAction('WEIGHT_RECORD', dateLabel + ' ' + w + ' kg', '/api/weight', { weightKg: w, recordDate: recordDate }, 'weight'));
+            return resp;
+        }
+        if (intent === 'WATER_RECORD') {
+            const ml = parseFloat(ent.amountMl);
+            if (isNaN(ml) || ml <= 0) return null;
+            const amountLabel = Math.round(ml) + ' ml';
+            resp.reply = '识别到饮水：**' + amountLabel + '**，要记入饮水记录吗？';
+            resp.pendingActions.push(pendingAction('WATER_RECORD', '饮水 ' + amountLabel, '/api/water', { amountMl: Math.round(ml), recordDate: today() }, 'water'));
+            return resp;
+        }
+        if (intent === 'FRIDGE_ADD') {
+            const items = Array.isArray(ent.items) ? ent.items.map(function (x) { return String(x).trim(); }).filter(Boolean) : [];
+            if (!items.length) return null;
+            resp.reply = '识别到冰箱食材：**' + items.join('、') + '**，要记入冰箱吗？';
+            resp.pendingActions.push(pendingAction('FRIDGE_ADD', '记入冰箱：' + items.join('、'), '/api/assistant/fridge/remember', { items: items }, 'fridge'));
+            return resp;
+        }
+        if (intent === 'FRIDGE_REMOVE') {
+            const ing = ent.ingredient ? String(ent.ingredient).trim() : '';
+            if (!ing) return null;
+            resp.reply = '要从冰箱里移除「**' + ing + '**」吗？';
+            resp.pendingActions.push(pendingAction('FRIDGE_REMOVE', '移除：' + ing, '/api/assistant/fridge/forget', { ingredient: ing }, 'fridge'));
+            return resp;
+        }
+        if (intent === 'PREFERENCE') {
+            const prefs = Array.isArray(ent.preferences) ? ent.preferences : [];
+            const likes = [], dislikes = [];
+            prefs.forEach(function (p) {
+                const name = p && p.foodName ? String(p.foodName).trim() : '';
+                if (!name) return;
+                if (String(p && p.preference).toUpperCase() === 'DISLIKE') dislikes.push(name); else likes.push(name);
+            });
+            if (!likes.length && !dislikes.length) return null;
+            let sb = '识别到偏好：';
+            if (likes.length) sb += '喜欢「' + likes.join('、') + '」';
+            if (likes.length && dislikes.length) sb += '，';
+            if (dislikes.length) sb += '不吃「' + dislikes.join('、') + '」';
+            sb += '。要记入偏好吗？';
+            resp.reply = sb;
+            likes.forEach(function (food) {
+                resp.pendingActions.push(pendingAction('PREFERENCE', '喜欢：' + food, '/api/food-preference', { foodName: food, category: 'food', preference: 'LIKE' }, 'food'));
+            });
+            dislikes.forEach(function (food) {
+                resp.pendingActions.push(pendingAction('PREFERENCE', '避开：' + food, '/api/food-preference', { foodName: food, category: 'food', preference: 'DISLIKE' }, 'food'));
+            });
+            return resp;
+        }
+        if (intent === 'FOOD_DIARY') {
+            const foodName = ent.foodName ? String(ent.foodName).trim() : '';
+            if (!foodName) return null;
+            const mealType = normalizeMealType(ent.mealType || mealTypeForHour(new Date().getHours()));
+            const cal = ent.calories != null ? parseFloat(ent.calories) : 0;
+            const protein = ent.protein != null ? parseFloat(ent.protein) : null;
+            const carbs = ent.carbs != null ? parseFloat(ent.carbs) : null;
+            const fat = ent.fat != null ? parseFloat(ent.fat) : null;
+            const amountGram = ent.amountGram != null ? parseFloat(ent.amountGram) : null;
+            const diaryDate = tryExtractRelativeDate(msg);
+            const summary = foodName + ' · ' + mealType + ' · ' + Math.round(nz(cal)) + ' kcal';
+            const dateTip = diaryDate === today() ? '今天' : diaryDate;
+            resp.reply = '识别到：**' + summary + '**（' + dateTip + '），要记入饮食日记吗？';
+            resp.pendingActions.push(pendingAction('FOOD_DIARY', summary, '/api/food-diary', {
+                foodName: foodName, mealType: mealType, calories: cal, protein: protein, carbs: carbs, fat: fat, amountGram: amountGram, recordDate: diaryDate
+            }, 'food'));
+            return resp;
+        }
+        if (intent === 'PROFILE_UPDATE') {
+            const changes = [];
+            const dto = {};
+            const age = ent.age != null ? parseInt(ent.age, 10) : NaN;
+            if (!isNaN(age) && age > 0 && age < 120) { dto.age = age; changes.push('年龄：' + age + '岁'); }
+            const h = ent.heightCm != null ? parseFloat(ent.heightCm) : NaN;
+            if (!isNaN(h) && h > 50 && h < 250) { dto.heightCm = h; changes.push('身高：' + h + 'cm'); }
+            const w = ent.weightKg != null ? parseFloat(ent.weightKg) : NaN;
+            if (!isNaN(w) && w > 20 && w < 300) { dto.weightKg = w; changes.push('体重：' + w + 'kg'); }
+            const goalRaw = ent.healthGoal ? String(ent.healthGoal) : '';
+            let goal = null;
+            if (/减|瘦|lose/i.test(goalRaw)) goal = 'LOSE_WEIGHT';
+            else if (/增肌|肌肉|build/i.test(goalRaw)) goal = 'BUILD_MUSCLE';
+            else if (/增重|变重|gain/i.test(goalRaw)) goal = 'GAIN_WEIGHT';
+            else if (/维持|保持|maintain/i.test(goalRaw)) goal = 'MAINTAIN';
+            if (goal) {
+                dto.healthGoal = goal;
+                changes.push('目标：' + (goal === 'LOSE_WEIGHT' ? '减脂' : goal === 'BUILD_MUSCLE' ? '增肌' : goal === 'GAIN_WEIGHT' ? '增重' : '维持'));
+            }
+            if (!changes.length) return null;
+            resp.reply = '识别到画像更新：**' + changes.join('、') + '**，要保存吗？';
+            resp.pendingActions.push(pendingAction('PROFILE_UPDATE', changes.join('、'), '/api/user/profile', dto, 'profile', 'PUT'));
+            return resp;
+        }
+        if (aiReply) {
+            resp.reply = aiReply;
+            resp.fromAi = true;
+            return resp;
+        }
+        return null;
+    }
+
     async function assistantChat(body) {
         body = body || {};
         const msg = String(body.message || '').trim();
@@ -2676,6 +2849,15 @@
             return ok(resp);
         }
 
+        // 规则未命中 → AI 兜底：先做结构化意图解析（规则优先、AI 兜底，仅此处消耗 AI）
+        try {
+            const parsed = await aiParseIntent(msg, emphasizeTags, history, suggestedRecipes);
+            const aiResp = buildAiIntentResponse(parsed, msg);
+            if (aiResp && aiResp.reply) {
+                aiResp.fromAi = true;
+                return ok(aiResp);
+            }
+        } catch (e) { /* 解析失败则降级为纯文本兜底 */ }
         return ok(await fallbackChat(msg, todayDto, profileCache, emphasizeTags, history, suggestedRecipes));
     }
 
@@ -2692,22 +2874,35 @@
                         push('data: ' + JSON.stringify(resp.data) + '\n\n');
                         push('data: [DONE]\n\n');
                     } else {
-                        let todayDto = null;
-                        try { todayDto = (await diaryDaily(today())).data; } catch (e) {}
-                        const profileCache = await fallbackProfile();
-                        const ctx = await buildChatContext(msg, todayDto, profileCache,
-                            (body && body.emphasizeTags) || [], (body && body.history) || [], (body && body.suggestedRecipes) || []);
+                        // AI 兜底：先尝试结构化意图解析，命中写入操作则一次性返回确认卡
+                        let aiResp = null;
                         try {
-                            await window.AI.chatStream([
-                                { role: 'system', content: ASSISTANT_SYSTEM_PROMPT },
-                                { role: 'user', content: ctx }
-                            ], function (token) {
-                                push('data: ' + JSON.stringify({ token: token }) + '\n\n');
-                            }, { maxTokens: 800, temperature: 0.7 });
-                        } catch (e) {
-                            push('data: ' + JSON.stringify({ reply: 'AI 暂时离线，但简单指令我也能帮你：记体重 / 记饮食 / 冰箱有 X / 推荐 / 缺口' }) + '\n\n');
+                            const parsed = await aiParseIntent(msg, (body && body.emphasizeTags) || [], (body && body.history) || [], (body && body.suggestedRecipes) || []);
+                            aiResp = buildAiIntentResponse(parsed, msg);
+                            if (aiResp && aiResp.reply) aiResp.fromAi = true;
+                            else aiResp = null;
+                        } catch (e) { aiResp = null; }
+                        if (aiResp) {
+                            push('data: ' + JSON.stringify(aiResp) + '\n\n');
+                            push('data: [DONE]\n\n');
+                        } else {
+                            let todayDto = null;
+                            try { todayDto = (await diaryDaily(today())).data; } catch (e) {}
+                            const profileCache = await fallbackProfile();
+                            const ctx = await buildChatContext(msg, todayDto, profileCache,
+                                (body && body.emphasizeTags) || [], (body && body.history) || [], (body && body.suggestedRecipes) || []);
+                            try {
+                                await window.AI.chatStream([
+                                    { role: 'system', content: ASSISTANT_SYSTEM_PROMPT },
+                                    { role: 'user', content: ctx }
+                                ], function (token) {
+                                    push('data: ' + JSON.stringify({ token: token }) + '\n\n');
+                                }, { maxTokens: 800, temperature: 0.7 });
+                            } catch (e) {
+                                push('data: ' + JSON.stringify({ reply: 'AI 暂时离线，但简单指令我也能帮你：记体重 / 记饮食 / 冰箱有 X / 推荐 / 缺口' }) + '\n\n');
+                            }
+                            push('data: [DONE]\n\n');
                         }
-                        push('data: [DONE]\n\n');
                     }
                     controller.close();
                 } catch (e) {

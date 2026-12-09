@@ -119,6 +119,7 @@ public class SecurityConfig {
                             "/sw.js",
                             "/offline.html",
                             "/icons/**",
+                            "/download/**",
                             "/error",
                             "/api/auth/register",
                             "/api/auth/login",

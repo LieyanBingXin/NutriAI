@@ -2695,8 +2695,13 @@ async function loadHistory(page) {
     historyPage = page;
     try {
         const data = await LocalApi.listHistory(page, 5, historySearchTerm);
-        if (data.code === 200) renderHistory(data.data);
-        else renderHistory(null);
+        if (data.code === 200) {
+            const content = (data.data && data.data.content) || [];
+            const total = (data.data && data.data.totalElements) || 0;
+            // 删掉当前页最后一条后，当前页会变空，自动退回上一页
+            if (page > 0 && content.length === 0 && total > 0) { return loadHistory(page - 1); }
+            renderHistory(data.data);
+        } else renderHistory(null);
     } catch (e) { renderHistory(null); }
 }
 
@@ -2764,6 +2769,7 @@ async function deleteHistory(id) {
         try {
             const data = await LocalApi.deleteHistory(id);
             if (data.code === 200) { showToast('已删除', 'success'); loadHistory(historyPage); }
+            else showToast(data.message || '删除失败', 'error');
         } catch (e) { showToast(e.message || '删除失败', 'error'); }
     });
 }

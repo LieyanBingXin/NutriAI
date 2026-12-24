@@ -126,7 +126,21 @@
         });
     }
 
+    // 主键归一化：视图层 id 来自 DOM dataset，永远是字符串（"12"），
+    // 而自增仓库的主键是数字（12）。IndexedDB 把 "12" 和 12 当成两个不同主键，
+    // 不归一化就会出现「列表里有、点进去记录不存在、删除也删不掉」。
+    function normalizeKey(key) {
+        if (typeof key === 'string' && /^-?\d+$/.test(key)) {
+            const n = Number(key);
+            if (Number.isSafeInteger(n)) return n;
+        }
+        return key;
+    }
+
     async function put(storeName, value) {
+        if (value && typeof value === 'object' && typeof value.id === 'string' && /^-?\d+$/.test(value.id)) {
+            value = Object.assign({}, value, { id: normalizeKey(value.id) });
+        }
         const db = await open();
         const tx = db.transaction(storeName, 'readwrite');
         const store = tx.objectStore(storeName);
@@ -137,14 +151,14 @@
         const db = await open();
         const tx = db.transaction(storeName, 'readonly');
         const store = tx.objectStore(storeName);
-        return reqP(store.get(key));
+        return reqP(store.get(normalizeKey(key)));
     }
 
     async function del(storeName, key) {
         const db = await open();
         const tx = db.transaction(storeName, 'readwrite');
         const store = tx.objectStore(storeName);
-        return reqP(store.delete(key));
+        return reqP(store.delete(normalizeKey(key)));
     }
 
     async function all(storeName) {

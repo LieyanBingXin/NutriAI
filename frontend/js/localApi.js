@@ -745,8 +745,19 @@
         });
     }
 
+    // 兼容历史数据：主键曾被写成字符串时（"12"），按字符串兜底扫描一次
+    async function findHistoryRecord(id) {
+        const direct = await window.DB.get('recommendationRecords', id);
+        if (direct) return direct;
+        const rows = await window.DB.all('recommendationRecords');
+        for (let i = 0; i < rows.length; i++) {
+            if (String(rows[i].id) === String(id)) return rows[i];
+        }
+        return null;
+    }
+
     async function getHistoryDetail(id) {
-        const record = await window.DB.get('recommendationRecords', id);
+        const record = await findHistoryRecord(id);
         if (!record) return fail('记录不存在');
         return ok({
             id: record.id,
@@ -758,7 +769,11 @@
     }
 
     async function deleteHistory(id) {
-        await window.DB.del('recommendationRecords', id);
+        const record = await findHistoryRecord(id);
+        if (!record) return fail('记录不存在');
+        await window.DB.del('recommendationRecords', record.id);
+        const left = await window.DB.get('recommendationRecords', record.id);
+        if (left) return fail('删除失败，请重试');
         return ok('删除成功');
     }
 

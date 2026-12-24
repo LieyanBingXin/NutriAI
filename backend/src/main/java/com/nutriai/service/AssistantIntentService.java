@@ -30,6 +30,7 @@ public class AssistantIntentService {
     private final AiServiceFactory aiServiceFactory;
     private final UserProfileService userProfileService;
     private final UserAiPersonaService userAiPersonaService;
+    private final RagService ragService;
     private final ObjectMapper objectMapper;
 
     private static final String ASSISTANT_SYSTEM_PROMPT =
@@ -670,7 +671,7 @@ public class AssistantIntentService {
                     }
                 }
                 if (recognized == null) {
-                    recognized = aiServiceFactory.getService().recognizeFood(msg);
+                    recognized = recognizeAuthoritative(msg);
                 }
                 // 补充型消息（如「再加一杯牛奶」）餐别继承上一轮，避免 AI 把「加」误判成「加餐」；
                 // 但若当前消息已明确说出餐别（如「记晚餐」），以明确餐别为准，不继承
@@ -1008,6 +1009,23 @@ public class AssistantIntentService {
             return resp;
         }
         return null;
+    }
+
+    /** 记录食物时优先用本地食物库（每 100g 权威数据 + 份量换算），库外食物再交给 AI 估算 */
+    private FoodRecognitionResult recognizeAuthoritative(String msg) {
+        Map<String, Object> local = ragService != null ? ragService.tryLocalRecognize(msg) : null;
+        if (local != null) {
+            FoodRecognitionResult r = new FoodRecognitionResult();
+            r.setFoodName((String) local.get("foodName"));
+            r.setMealType((String) local.get("mealType"));
+            r.setCalories(toDouble(local.get("calories")));
+            r.setProteinGrams(toDouble(local.get("proteinGrams")));
+            r.setCarbsGrams(toDouble(local.get("carbsGrams")));
+            r.setFatGrams(toDouble(local.get("fatGrams")));
+            r.setServingSize(toDouble(local.get("servingSize")));
+            return r;
+        }
+        return aiServiceFactory.getService().recognizeFood(msg);
     }
 
     private Double toDouble(Object o) {

@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AssistantIntentServiceTest {
 
     private final AssistantIntentService service = new AssistantIntentService(
-            null, null, null, null, null, null, null, null, null, null, null);
+            null, null, null, null, null, null, null, null, null, null, null, null);
 
     @Test
     @DisplayName("空消息 → EMPTY")

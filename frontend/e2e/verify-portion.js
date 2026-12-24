@@ -16,7 +16,7 @@ app.whenReady().then(async () => {
         const result = await win.webContents.executeJavaScript(`(async () => {
             const L = window.LocalApi;
             await L.init();
-            const cases = ['午餐吃了200g鸡胸肉', '早餐吃了两个鸡蛋', '晚餐吃了一碗米饭', '吃了半根香蕉', '吃了鸡胸肉'];
+            const cases = ['午餐吃了200g鸡胸肉', '早餐吃了两个鸡蛋', '晚餐吃了一碗米饭', '吃了半根香蕉', '吃了鸡胸肉', '吃了一碗牛肉面'];
             const out = [];
             for (const text of cases) {
                 const r = await L.assistantChat({ message: text, history: [] });

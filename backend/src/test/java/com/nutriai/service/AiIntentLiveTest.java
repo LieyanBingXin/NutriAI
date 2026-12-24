@@ -38,7 +38,7 @@ class AiIntentLiveTest {
         props.getAi().setModel(System.getenv().getOrDefault("AI_MODEL", "deepseek-chat"));
         ai = new OpenAiCompatAiService(props, WebClient.builder(), new ObjectMapper(), null);
         intentService = new AssistantIntentService(
-                null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private Map<?, ?> entities(Map<String, Object> parsed) {

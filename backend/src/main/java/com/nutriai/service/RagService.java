@@ -89,17 +89,56 @@ public class RagService {
     public FoodEntry lookupFood(String foodName) {
         if (foodDb.isEmpty() || foodName == null) return null;
         String lower = foodName.toLowerCase().trim();
+        if (lower.isEmpty()) return null;
+
+        // 1) 名称精确命中
         for (FoodEntry f : foodDb) {
-            if (f.name.equals(foodName) || f.name.equals(lower)) return f;
-            if (f.aliases != null) {
-                for (String alias : f.aliases) {
-                    if (alias.equalsIgnoreCase(foodName) || alias.contains(lower) || lower.contains(alias.toLowerCase())) {
-                        return f;
-                    }
+            if (f.name == null) continue;
+            if (f.name.equalsIgnoreCase(lower)) return f;
+        }
+        // 2) 名称包含：取最长命中；但「牛肉面/鸡蛋饼」这类复合菜名不能只认主料
+        FoodEntry best = null;
+        int bestLen = 0;
+        for (FoodEntry f : foodDb) {
+            if (f.name == null || f.name.isBlank()) continue;
+            if (lower.contains(f.name.toLowerCase()) && f.name.length() > bestLen) {
+                best = f;
+                bestLen = f.name.length();
+            }
+        }
+        if (best != null && !hasDishNoun(lower, best.name)) return best;
+
+        // 3) 别名：先精确，再包含
+        for (FoodEntry f : foodDb) {
+            if (f.aliases == null) continue;
+            for (String alias : f.aliases) {
+                if (alias != null && alias.equalsIgnoreCase(lower)) return f;
+            }
+        }
+        best = null;
+        bestLen = 0;
+        for (FoodEntry f : foodDb) {
+            if (f.aliases == null) continue;
+            for (String alias : f.aliases) {
+                if (alias == null || alias.isBlank()) continue;
+                if (lower.contains(alias.toLowerCase()) && alias.length() > bestLen) {
+                    best = f;
+                    bestLen = alias.length();
                 }
             }
         }
+        if (best != null && !hasDishNoun(lower, best.name)) return best;
         return null;
+    }
+
+    /** 复合菜名（牛肉面、鸡蛋饼、牛奶燕麦粥…）残留了菜式词时，交给 AI 估算，避免只按主料记热量 */
+    private boolean hasDishNoun(String query, String matchedName) {
+        String residual = matchedName == null ? query : query.replace(matchedName, "");
+        for (String noun : new String[]{"面", "饭", "汤", "粥", "饼", "粉", "馒头", "包子", "饺", "卷", "糕",
+                "派", "堡", "沙拉", "汁", "酱", "炒", "拌", "烤", "红烧", "卤", "火锅", "卷饼", "三明治"}) {
+            if (residual.contains(noun)) return true;
+        }
+        return false;
     }
 
     public List<FoodEntry> lookupFoods(List<String> names) {

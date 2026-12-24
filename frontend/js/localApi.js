@@ -1012,20 +1012,53 @@
         return 'snack';
     }
 
+    // 复合菜名（牛肉面、鸡蛋饼、牛奶燕麦粥…）不能只按主料记热量，留给 AI 估算
+    const DISH_NOUNS = ['面', '饭', '汤', '粥', '饼', '粉', '馒头', '包子', '饺', '卷', '糕',
+        '派', '堡', '沙拉', '汁', '酱', '炒', '拌', '烤', '红烧', '卤', '火锅', '卷饼', '三明治'];
+
+    function hasDishNoun(query, matchedName) {
+        const residual = matchedName ? String(query).split(String(matchedName).toLowerCase()).join('') : String(query);
+        return DISH_NOUNS.some(function (noun) { return residual.indexOf(noun) >= 0; });
+    }
+
     function lookupFood(foodName) {
         if (!_foodDb || !foodName) return null;
         const lower = String(foodName).toLowerCase().trim();
         if (!lower) return null;
+
+        // 1) 名称精确
         for (const f of _foodDb) {
-            if (f.name === foodName || f.name === lower) return f;
-            if (f.aliases && f.aliases.length) {
-                for (const alias of f.aliases) {
-                    const a = String(alias);
-                    const al = a.toLowerCase();
-                    if (a === foodName || al === lower || al.indexOf(lower) >= 0 || lower.indexOf(al) >= 0) return f;
-                }
+            if (!f.name) continue;
+            if (String(f.name).toLowerCase() === lower) return f;
+        }
+        // 2) 名称包含：取最长命中
+        let best = null;
+        let bestLen = 0;
+        for (const f of _foodDb) {
+            if (!f.name) continue;
+            const n = String(f.name).toLowerCase();
+            if (lower.indexOf(n) >= 0 && n.length > bestLen) { best = f; bestLen = n.length; }
+        }
+        if (best && !hasDishNoun(lower, best.name)) return best;
+
+        // 3) 别名：先精确，再取最长包含
+        for (const f of _foodDb) {
+            if (!f.aliases || !f.aliases.length) continue;
+            for (const alias of f.aliases) {
+                if (String(alias).toLowerCase() === lower) return f;
             }
         }
+        best = null;
+        bestLen = 0;
+        for (const f of _foodDb) {
+            if (!f.aliases || !f.aliases.length) continue;
+            for (const alias of f.aliases) {
+                const al = String(alias).toLowerCase();
+                if (!al) continue;
+                if (lower.indexOf(al) >= 0 && al.length > bestLen) { best = f; bestLen = al.length; }
+            }
+        }
+        if (best && !hasDishNoun(lower, best.name)) return best;
         return null;
     }
 
@@ -1226,6 +1259,11 @@
 
     function localFoodFallback(description) {
         const d = String(description || '');
+        // 库里没有这道菜时，也要把「吃了/一碗」这类噪音摘掉，别把整句话当菜名
+        let name = stripFoodNoise(d)
+            .replace(/(一|两|三|四|五|六|七|八|九|十|半|\d+(?:\.\d+)?)\s*(kg|g|克|公斤|千克|斤|两|毫升|ml|cc|升|l|个|只|颗|份|碗|盘|杯|勺|瓶|盒|袋|片|根|条)/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim() || '未知食物';
         let calories = 150, protein = 8, carbs = 15, fat = 6, serving = 200, meal = 'snack';
         if (d.indexOf('饭') >= 0 || d.indexOf('米') >= 0) {
             calories = 260; protein = 5; carbs = 55; fat = 1.5; serving = 200; meal = 'lunch';
@@ -1233,8 +1271,8 @@
             calories = 220; protein = 35; carbs = 2; fat = 8; serving = 150; meal = 'lunch';
         }
         return ok({
-            foodName: d || '未知食物',
-            mealType: meal,
+            foodName: name,
+            mealType: extractMealType(d) || meal,
             calories: calories,
             proteinGrams: protein,
             carbsGrams: carbs,

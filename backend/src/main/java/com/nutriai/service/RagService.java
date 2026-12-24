@@ -276,14 +276,14 @@ public class RagService {
 
     private String guessMealType(FoodEntry f) {
         String cat = f.category;
-        if (cat == null) return "snack";
+        if (cat == null) return "加餐";
         return switch (cat) {
-            case "\u4E3B\u98DF" -> "lunch";
-            case "\u8089\u7C7B", "\u8C46\u5236\u54C1", "\u5BB6\u5E38\u83DC" -> "lunch";
-            case "\u852C\u83DC", "\u6C34\u679C" -> "snack";
-            case "\u4E73\u5236\u54C1" -> "breakfast";
-            case "\u575A\u679C" -> "snack";
-            default -> "snack";
+            case "\u4E3B\u98DF" -> "午餐";
+            case "\u8089\u7C7B", "\u8C46\u5236\u54C1", "\u5BB6\u5E38\u83DC" -> "午餐";
+            case "\u852C\u83DC", "\u6C34\u679C" -> "加餐";
+            case "\u4E73\u5236\u54C1" -> "早餐";
+            case "\u575A\u679C" -> "加餐";
+            default -> "加餐";
         };
     }
 

@@ -932,19 +932,75 @@
 
     function toGram(qty, unit) {
         switch (unit) {
-            case 'kg': case '公斤': return qty * 1000;
+            case 'kg': case '公斤': case '千克': return qty * 1000;
             case '斤': return qty * 500;
             case '两': return qty * 50;
-            case 'ml': case '毫升': return qty;
-            case '升': return qty * 1000;
+            case 'ml': case '毫升': case 'cc': return qty;
+            case '升': case 'l': case 'L': return qty * 1000;
             case '个': case '只': return qty * 100;
+            case '颗': return qty * 100;
             case '份': return qty * 200;
             case '碗': case '碗饭': return qty * 250;
             case '盘': return qty * 300;
             case '杯': return qty * 250;
             case '勺': return qty * 10;
+            case '瓶': return qty * 500;
+            case '盒': return qty * 250;
+            case '袋': return qty * 100;
+            case '片': return qty * 20;
+            case '根': return qty * 100;
+            case '条': return qty * 100;
             default: return qty;
         }
+    }
+
+    // 常见食物的「一个/一根/一片」实际克重（数据库只有每 100g，缺单件重量）
+    const UNIT_GRAM_OVERRIDE = {
+        '鸡蛋': { '个': 50, '只': 50, '颗': 50 },
+        '香蕉': { '根': 120, '个': 120, '只': 120 },
+        '苹果': { '个': 200, '只': 200 },
+        '橙子': { '个': 180, '只': 180 },
+        '玉米': { '根': 200, '个': 200 },
+        '红薯': { '个': 200, '根': 200 },
+        '馒头': { '个': 100 },
+        '包子': { '个': 100 },
+        '饺子': { '个': 20, '只': 20 },
+        '全麦面包': { '片': 35 },
+        '面白面包': { '片': 35 },
+        '牛奶（全脂）': { '杯': 250, '盒': 250, '瓶': 500, '袋': 200 },
+        '牛奶（低脂）': { '杯': 250, '盒': 250, '瓶': 500, '袋': 200 },
+        '酸奶（原味）': { '杯': 150, '盒': 150 },
+        '豆腐': { '块': 200 },
+        '三文鱼': { '块': 150, '片': 30 },
+        '鸡胸肉': { '块': 200, '片': 50 }
+    };
+
+    // 数量 + 单位：支持 200g / 0.5kg / 两个 / 半碗 / 250ml / 一碗
+    const QTY_UNIT_RE = /(\d+(?:\.\d+)?|[一二两三四五六七八九十]+|半)\s*(kg|公斤|千克|g|克|ml|毫升|cc|升|l|L|斤|两|个|只|颗|份|碗|盘|杯|勺|瓶|盒|袋|片|根|条)/;
+
+    function qtyTextToNumber(txt) {
+        if (txt === '半') return 0.5;
+        if (/^\d/.test(txt)) { const n = parseFloat(txt); return isNaN(n) ? 0 : n; }
+        const n = chineseNumberToInt(txt);
+        return n > 0 ? n : 0;
+    }
+
+    function gramsFor(qtyTxt, unit, entry) {
+        let qty = qtyTextToNumber(qtyTxt);
+        if (!(qty > 0)) qty = 1;
+        const override = entry && UNIT_GRAM_OVERRIDE[entry.name];
+        if (override && override[unit]) return qty * override[unit];
+        return toGram(qty, unit);
+    }
+
+    // 去掉餐次、时间、动词等噪音，只留食物名，便于命中食物库
+    function stripFoodNoise(s) {
+        return String(s)
+            .replace(/(早餐|早饭|早上|早晨|上午|午餐|午饭|中餐|中午|晚餐|晚饭|晚上|夜里|加餐|夜宵|宵夜|今天|今日|昨天|昨日|前天|刚刚|刚才|我)/g, ' ')
+            .replace(/(吃掉|吃了|吃点|吃|喝了|喝掉|喝完|喝|来了|来|大概|大约|差不多|左右|一共|总共|又|还)/g, ' ')
+            .replace(/[，,。.、；;！!？?~～]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
     }
 
     function guessMealTypeForFood(cat) {
@@ -959,6 +1015,7 @@
     function lookupFood(foodName) {
         if (!_foodDb || !foodName) return null;
         const lower = String(foodName).toLowerCase().trim();
+        if (!lower) return null;
         for (const f of _foodDb) {
             if (f.name === foodName || f.name === lower) return f;
             if (f.aliases && f.aliases.length) {
@@ -975,25 +1032,34 @@
     function tryLocalRecognize(description) {
         if (!description || !String(description).trim()) return null;
         const raw = String(description).trim();
-        const qm = /^([\d]+(?:\.[\d]+)?)\s*(g|kg|ml|克|公斤|斤|两|毫升|升|个|只|份|碗|盘|杯|勺|碗饭)/.exec(raw);
-        let quantity = 100, unit = 'g', foodPart;
+
+        // 1) 在整句话里找份量（不再要求写在开头）
+        const qm = QTY_UNIT_RE.exec(raw);
+        let quantityTxt = null, unit = null, foodPart = raw;
         if (qm) {
-            quantity = parseFloat(qm[1]);
-            if (isNaN(quantity)) quantity = 100;
+            quantityTxt = qm[1];
             unit = qm[2];
-            foodPart = raw.substring(qm[0].length).trim();
-        } else {
-            foodPart = raw;
+            // 分量本身不属于食物名，先摘掉再匹配食物
+            foodPart = (raw.substring(0, qm.index) + ' ' + raw.substring(qm.index + qm[0].length)).trim();
         }
-        const gramEquivalent = toGram(quantity, unit);
-        let entry = lookupFood(foodPart);
+
+        // 2) 用去掉噪音后的文本匹配食物库，匹配不到再退回原文
+        const cleaned = stripFoodNoise(foodPart);
+        let entry = lookupFood(cleaned);
+        if (!entry) entry = lookupFood(foodPart);
         if (!entry) entry = lookupFood(raw);
         if (!entry) return null;
+
+        // 3) 换算克重：认不出份量时按 100g，但份量能认出就严格按用户说的来
+        const gramEquivalent = quantityTxt
+            ? gramsFor(quantityTxt, unit, entry)
+            : 100;
+        const meal = extractMealType(raw) || guessMealTypeForFood(entry.category);
         const ratio = gramEquivalent / 100.0;
         const per = entry.per100g || {};
         return {
             foodName: entry.name,
-            mealType: guessMealTypeForFood(entry.category),
+            mealType: meal,
             calories: round2((per.calories || 0) * ratio),
             proteinGrams: round2((per.protein || 0) * ratio),
             carbsGrams: round2((per.carbs || 0) * ratio),

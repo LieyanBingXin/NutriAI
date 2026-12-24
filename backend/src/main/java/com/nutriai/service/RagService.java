@@ -145,33 +145,30 @@ public class RagService {
     public Map<String, Object> tryLocalRecognize(String description) {
         if (description == null || description.isBlank()) return null;
 
-        // Units regex: match quantity + Chinese/English unit
-        Matcher qm = Pattern.compile(
-            "^([\\d]+(?:\\.[\\d]+)?)\\s*" +
-            "(g|kg|ml|\\u514b|\\u516C\\u65A4|\\u65A4|\\u4E24|\\u6BEB\\u5347|\\u5347|\\u4E2A|\\u53EA|\\u4EFD|\\u7897|\\u76D8|\\u676F|\\u52FA|\\u7897\\u996D)")
-            .matcher(description.trim());
-        double quantity = 100;
-        String unit = "g";
-        String foodPart;
+        // 份量可以出现在句子任何位置：「午餐吃了 200g 鸡胸肉」也要按 200g 算
+        Matcher qm = QTY_UNIT.matcher(description);
+        String quantityText = null;
+        String unit = null;
+        String foodPart = description.trim();
         if (qm.find()) {
-            try { quantity = Double.parseDouble(qm.group(1)); } catch (NumberFormatException ignored) {}
+            quantityText = qm.group(1);
             unit = qm.group(2);
-            foodPart = description.substring(qm.end()).trim();
-        } else {
-            foodPart = description.trim();
+            foodPart = (description.substring(0, qm.start()) + " " + description.substring(qm.end())).trim();
         }
 
-        double gramEquivalent = toGram(quantity, unit);
-        FoodEntry entry = lookupFood(foodPart);
-        if (entry == null) {
-            entry = lookupFood(description);
-            if (entry == null) return null;
-        }
+        FoodEntry entry = lookupFood(stripFoodNoise(foodPart));
+        if (entry == null) entry = lookupFood(foodPart);
+        if (entry == null) entry = lookupFood(description);
+        if (entry == null) return null;
+
+        double gramEquivalent = quantityText != null ? gramsFor(quantityText, unit, entry) : 100.0;
+        String meal = extractMealType(description);
+        if (meal == null) meal = guessMealType(entry);
 
         double ratio = gramEquivalent / 100.0;
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("foodName", entry.name);
-        result.put("mealType", guessMealType(entry));
+        result.put("mealType", meal);
         result.put("calories", round2(entry.per100g.getOrDefault("calories", 0.0) * ratio));
         result.put("proteinGrams", round2(entry.per100g.getOrDefault("protein", 0.0) * ratio));
         result.put("carbsGrams", round2(entry.per100g.getOrDefault("carbs", 0.0) * ratio));
@@ -181,19 +178,98 @@ public class RagService {
         return result;
     }
 
+    /** 数量 + 单位：支持 200g / 0.5kg / 两个 / 半碗 / 250ml */
+    private static final Pattern QTY_UNIT = Pattern.compile(
+            "(\\d+(?:\\.\\d+)?|[一二两三四五六七八九十]+|半)\\s*"
+                    + "(kg|公斤|千克|g|克|ml|毫升|cc|升|l|L|斤|两|个|只|颗|份|碗|盘|杯|勺|瓶|盒|袋|片|根|条)");
+
+    /** 常见食物的单件克重（库中只有每 100g 数据，缺「一个/一根」这类重量） */
+    private static final Map<String, Map<String, Double>> UNIT_GRAM_OVERRIDE = Map.ofEntries(
+            Map.entry("鸡蛋", Map.of("个", 50.0, "只", 50.0, "颗", 50.0)),
+            Map.entry("香蕉", Map.of("根", 120.0, "个", 120.0, "只", 120.0)),
+            Map.entry("苹果", Map.of("个", 200.0, "只", 200.0)),
+            Map.entry("橙子", Map.of("个", 180.0, "只", 180.0)),
+            Map.entry("玉米", Map.of("根", 200.0, "个", 200.0)),
+            Map.entry("红薯", Map.of("个", 200.0, "根", 200.0)),
+            Map.entry("馒头", Map.of("个", 100.0)),
+            Map.entry("包子", Map.of("个", 100.0)),
+            Map.entry("饺子", Map.of("个", 20.0, "只", 20.0)),
+            Map.entry("全麦面包", Map.of("片", 35.0)),
+            Map.entry("牛奶（全脂）", Map.of("杯", 250.0, "盒", 250.0, "瓶", 500.0, "袋", 200.0)),
+            Map.entry("牛奶（低脂）", Map.of("杯", 250.0, "盒", 250.0, "瓶", 500.0, "袋", 200.0)),
+            Map.entry("酸奶（原味）", Map.of("杯", 150.0, "盒", 150.0)),
+            Map.entry("豆腐", Map.of("块", 200.0)),
+            Map.entry("三文鱼", Map.of("块", 150.0, "片", 30.0)),
+            Map.entry("鸡胸肉", Map.of("块", 200.0, "片", 50.0))
+    );
+
+    private double gramsFor(String quantityText, String unit, FoodEntry entry) {
+        double qty = parseQuantity(quantityText);
+        if (!(qty > 0)) qty = 1;
+        Map<String, Double> override = entry == null ? null : UNIT_GRAM_OVERRIDE.get(entry.name);
+        if (override != null && override.containsKey(unit)) return qty * override.get(unit);
+        return toGram(qty, unit);
+    }
+
+    private double parseQuantity(String text) {
+        if (text == null) return 0;
+        String t = text.trim();
+        if ("半".equals(t)) return 0.5;
+        if (t.matches("\\d+(\\.\\d+)?")) {
+            try { return Double.parseDouble(t); } catch (NumberFormatException e) { return 0; }
+        }
+        // 中文数字：一 二 两 三 … 十，两两组合的「十一」「二十」也覆盖
+        String digits = "零一二三四五六七八九";
+        if (t.startsWith("十")) t = "一" + t;
+        int idx = t.indexOf('十');
+        if (idx > 0) {
+            int high = "两".equals(t.substring(idx - 1, idx)) ? 2 : digits.indexOf(t.charAt(idx - 1));
+            int low = idx + 1 < t.length() ? digits.indexOf(t.charAt(idx + 1)) : 0;
+            if (high > 0 && low >= 0) return high * 10 + low;
+        }
+        int v = "两".equals(t) ? 2 : (t.length() == 1 ? digits.indexOf(t.charAt(0)) : -1);
+        return v > 0 ? v : 0;
+    }
+
+    /** 去掉餐次、时间、动词等噪音，只留食物名，便于命中食物库 */
+    private String stripFoodNoise(String s) {
+        if (s == null) return "";
+        String t = s
+                .replaceAll("(早餐|早饭|早上|早晨|上午|午餐|午饭|中餐|中午|晚餐|晚饭|晚上|夜里|加餐|夜宵|宵夜|今天|今日|昨天|昨日|前天|刚刚|刚才|我)", " ")
+                .replaceAll("(吃掉|吃了|吃点|吃|喝了|喝掉|喝完|喝|来了|来|大概|大约|差不多|左右|一共|总共|又|还)", " ")
+                .replaceAll("[，,。.、；;！!？?~～]+", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return t.isEmpty() ? s.trim() : t;
+    }
+
+    private String extractMealType(String text) {
+        if (text == null) return null;
+        if (text.contains("早餐") || text.contains("早饭") || text.contains("早上")) return "早餐";
+        if (text.contains("午餐") || text.contains("午饭") || text.contains("中餐") || text.contains("中午")) return "午餐";
+        if (text.contains("晚餐") || text.contains("晚饭") || text.contains("晚上")) return "晚餐";
+        if (text.contains("加餐") || text.contains("夜宵") || text.contains("宵夜")) return "加餐";
+        return null;
+    }
+
     private double toGram(double qty, String unit) {
         return switch (unit) {
-            case "kg", "\u516C\u65A4" -> qty * 1000;
+            case "kg", "\u516C\u65A4", "\u5343\u514B" -> qty * 1000;
             case "\u65A4" -> qty * 500;
             case "\u4E24" -> qty * 50;
-            case "ml", "\u6BEB\u5347" -> qty;
-            case "\u5347" -> qty * 1000;
-            case "\u4E2A", "\u53EA" -> qty * 100;
+            case "ml", "\u6BEB\u5347", "cc" -> qty;
+            case "\u5347", "l", "L" -> qty * 1000;
+            case "\u4E2A", "\u53EA", "\u9897" -> qty * 100;
             case "\u4EFD" -> qty * 200;
             case "\u7897", "\u7897\u996D" -> qty * 250;
             case "\u76D8" -> qty * 300;
             case "\u676F" -> qty * 250;
             case "\u52FA" -> qty * 10;
+            case "\u74F6" -> qty * 500;
+            case "\u76D2" -> qty * 250;
+            case "\u888B" -> qty * 100;
+            case "\u7247" -> qty * 20;
+            case "\u6839", "\u6761" -> qty * 100;
             default -> qty;
         };
     }

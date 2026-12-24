@@ -36,6 +36,15 @@ function loadEnv() {
     global.localStorage = makeLocalStorage();
     global.indexedDB = indexedDB;
     global.IDBKeyRange = IDBKeyRange;
+    // localApi.js 用 fetch 读取本地食物库；测试环境里把相对路径映射到磁盘文件
+    global.fetch = async function (url) {
+        const file = path.join(__dirname, '..', String(url));
+        if (!fs.existsSync(file)) {
+            return { ok: false, status: 404, json: async () => ({}), text: async () => '' };
+        }
+        const text = fs.readFileSync(file, 'utf8');
+        return { ok: true, status: 200, json: async () => JSON.parse(text), text: async () => text };
+    };
 
     const dbCode = fs.readFileSync(path.join(__dirname, '..', 'js', 'db.js'), 'utf8');
     vm.runInThisContext(dbCode, { filename: 'db.js' });
